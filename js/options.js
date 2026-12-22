@@ -37,7 +37,12 @@
       ['zoom', 'Distância da câmara', 'Também muda com a roda do rato.', rng(.7, 1.35, .05), 1],
       ['pausa', 'Pausar ao perder o foco', '', on, true],
       ['pausaPaineis', 'Pausar com painéis abertos', 'No Path of Exile não pausa. Aqui escolhes tu.', on, true] ] },
-    { tab: 'Controlos', keys: true }
+    { tab: 'Controlos', keys: true },
+    { tab: 'Comando', pad: true, rows: [
+      ['ajudaMira', 'Ajuda à mira', 'O manípulo direito prende-se ao inimigo mais próximo dessa direção.', on, true],
+      ['zonaMorta', 'Zona morta dos manípulos', 'Sobe-a se o herói andar sozinho.', rng(.05, .5, .05), .2],
+      ['vibrar', 'Vibração', '', rng(0, 1, .1), .7],
+      ['padIcones', 'Símbolos dos botões', '', sel('Automático', 'Xbox', 'PlayStation', 'Nintendo'), 0] ] }
   ];
   G.KEYS = [
     ['h1', 'Habilidade 1', 'Mouse0'], ['h2', 'Habilidade 2', 'Mouse2'], ['h3', 'Habilidade 3', 'Digit1'], ['h4', 'Habilidade 4', 'Digit2'], ['h5', 'Habilidade 5', 'Digit3'], ['h6', 'Habilidade 6', 'Digit4'],
@@ -45,12 +50,18 @@
     ['cima', 'Andar para cima', 'KeyW'], ['baixo', 'Andar para baixo', 'KeyS'], ['esq', 'Andar para a esquerda', 'KeyA'], ['dir', 'Andar para a direita', 'KeyD'],
     ['inventario', 'Inventário', 'KeyI'], ['habilidades', 'Habilidades e gemas', 'KeyG'], ['passivas', 'Árvore de passivas', 'KeyP'], ['personagem', 'Personagem', 'KeyC'], ['portal', 'Portal para o Santuário', 'KeyT'], ['mapa', 'Mapa', 'Tab'], ['etiquetas', 'Mostrar etiquetas', 'AltLeft'], ['opcoes', 'Opções', 'KeyO']
   ];
+  // números dos botões na disposição normal dos browsers: 0 a 3 são os da direita (baixo, direita, esquerda, cima)
+  G.PADKEYS = [
+    ['h1', 'Habilidade 1', 7], ['h2', 'Habilidade 2', 6], ['h3', 'Habilidade 3', 5], ['h4', 'Habilidade 4', 4], ['h5', 'Habilidade 5', 2], ['h6', 'Habilidade 6', 3],
+    ['esquiva', 'Rolar', 1], ['interagir', 'Interagir e apanhar', 0], ['vida', 'Frasco de Vida', 12], ['recurso', 'Frasco de recurso', 13], ['mapa', 'Mapa', 14], ['portal', 'Portal para o Santuário', 15],
+    ['inventario', 'Inventário', 8], ['opcoes', 'Opções', 9], ['etiquetas', 'Mostrar etiquetas', 10], ['habilidades', 'Habilidades e gemas', 11], ['passivas', 'Árvore de passivas', -1], ['personagem', 'Personagem', -1]
+  ];
   const def = {}; for (const t of G.OPTIONS) for (const [id, , , , v] of t.rows || []) def[id] = v;
-  G.opt = { ...def, keys: Object.fromEntries(G.KEYS.map(k => [k[0], k[2]])) };
+  G.opt = { ...def, keys: Object.fromEntries(G.KEYS.map(k => [k[0], k[2]])), pad: Object.fromEntries(G.PADKEYS.map(k => [k[0], k[2]])) };
   const touch = globalThis.matchMedia && matchMedia('(pointer: coarse)').matches;
   if (touch) Object.assign(G.opt, { autoItens: 2, sombras: 1, luzes: 1, res: .8, qualidade: 3, pausaPaineis: true });
   G.optDefaults = JSON.parse(JSON.stringify(G.opt));
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(G.opt, s, { keys: { ...G.opt.keys, ...(s.keys || {}) } }); } catch (e) { /* sem armazenamento, ficam as de omissão */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(G.opt, s, { keys: { ...G.opt.keys, ...(s.keys || {}) }, pad: { ...G.opt.pad, ...(s.pad || {}) } }); } catch (e) { /* sem armazenamento, ficam as de omissão */ }
   G.saveOpt = () => { try { localStorage.setItem(KEY, JSON.stringify(G.opt)); } catch (e) { /* idem */ } };
   const PRESET = [{ res: .6, sombras: 0, luzes: 0, particulas: .4 }, { res: .8, sombras: 1, luzes: 1, particulas: .8 }, { res: 1, sombras: 2, luzes: 2, particulas: 1 }];
   G.setOpt = (id, v) => { G.opt[id] = v; if (id === 'qualidade' && PRESET[v]) Object.assign(G.opt, PRESET[v]); else if (['res', 'sombras', 'luzes', 'particulas'].includes(id)) G.opt.qualidade = 3; G.saveOpt(); G.emit && G.emit('opt', id); };

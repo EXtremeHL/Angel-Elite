@@ -14,7 +14,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   await wait(200); a = await pos(); await p.keyboard.press('Space'); await wait(700); assert(dist(a, await pos()) > .8, 'não rolou'); ok('Espaço rola');
 
   await p.keyboard.press('KeyI'); await p.waitForSelector('.pn', { timeout: 2000 }); await p.keyboard.press('Escape'); await wait(150); assert.equal(await p.locator('.pn').count(), 0); ok('I abre o inventário e Escape fecha');
-  await p.keyboard.press('KeyO'); await p.click('.tabs button:last-child'); await p.click('[data-a=key][data-k=inventario]'); await p.keyboard.press('KeyC'); await wait(100);
+  await p.keyboard.press('KeyO'); await p.click('.tabs button:has-text("Controlos")'); await p.click('[data-a=key][data-k=inventario]'); await p.keyboard.press('KeyC'); await wait(100);
   assert.deepEqual(await ev(() => [G.opt.keys.inventario, G.opt.keys.personagem]), ['KeyC', 'KeyI']); await p.keyboard.press('Escape'); await wait(100); await p.keyboard.press('KeyC'); await wait(150); assert(await ev(() => !!G.ui.open.inventario)); await p.keyboard.press('Escape'); ok('trocar uma tecla funciona e troca com a que já a usava');
 
   await ev(() => { const g = G.game; G.setOpt('mover', 0); g.enterRift({ tier: 1, theme: 'cripta', mods: [], bonus: 0 }); g.god = true; const m = g.z.mons.find(m => !m.elite); g.p.x = m.x - 3; g.p.z = m.z; m.awake = true; window.k0 = g.hero.kills; }).catch(async e => { throw e; });

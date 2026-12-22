@@ -18,7 +18,21 @@ Abre `index.html` no browser. Não precisa de instalação, servidor nem compila
 | Inventário, habilidades, passivas, ficha | I, G, P, C |
 | Portal, minimapa, etiquetas, opções | T, Tab, Alt, O |
 
-Todas as teclas se mudam em Opções › Controlos. Em ecrãs táteis aparecem um manípulo e botões; também aceita comando.
+Todas as teclas se mudam em Opções › Controlos. Em ecrãs táteis aparecem um manípulo e botões.
+
+### Comando
+
+Liga-o e carrega num botão qualquer: o jogo muda de modo sozinho e volta ao rato quando lhe mexes. Dá para jogar tudo sem rato.
+
+| Ação | Xbox | PlayStation |
+| --- | --- | --- |
+| Andar, apontar | Manípulo esquerdo, direito | Igual |
+| Habilidades 1 a 6 | RT, LT, RB, LB, X, Y | R2, L2, R1, L1, □, △ |
+| Interagir e apanhar, rolar | A, B | ✕, ○ |
+| Frascos, mapa, portal | Cruzeta ↑ e ↓, ←, → | Igual |
+| Inventário, opções, habilidades | Vista, Menu, R3 | Create, Options, R3 |
+
+Sem apontar, as habilidades vão para o inimigo mais próximo. Os botões, a zona morta, a vibração e os símbolos mudam-se em Opções › Comando.
 
 ## Código
 
@@ -31,6 +45,7 @@ São scripts normais, carregados por ordem em `index.html`, que partilham o obje
 | `js/game.js` | Combate, inimigos, guardiões, fendas e saque |
 | `js/world.js`, `js/models.js`, `js/fx.js` | Mapas, modelos e efeitos, tudo gerado por código |
 | `js/ui.js`, `js/options.js`, `js/main.js` | Painéis, opções, câmara, controlos e gravação |
+| `js/pad.js` | Comando: leitura dos botões e navegação nos menus |
 
 Para acrescentar um lendário ou conjunto, junta-o a `LEGENDS` ou `SETS` em `data.js`. Um bónus de dano só precisa de `more: { habilidade: percentagem }`. Um efeito novo precisa de um `flag`, verificado em `game.js`.
 
@@ -40,9 +55,10 @@ Para acrescentar um lendário ou conjunto, junta-o a `LEGENDS` ou `SETS` em `dat
 node tests/logic.test.js           # regras, itens, árvore e curva de dificuldade
 node tests/sets.js                 # os seis conjuntos completos em combate
 node tests/input.js                # rato, teclado, gravação e morte
+node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```
 
-Os três últimos precisam do Playwright com Chromium.
+Todos menos o primeiro precisam do Playwright com Chromium.
 
 A biblioteca three.js (licença MIT) está em `vendor/`.
