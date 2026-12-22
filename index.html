@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Cinza Eterna</title>
+<meta name="claude:search" content="Cinza Eterna is a dark-fantasy action RPG played in the browser, in Portuguese. The player picks a warrior, sorceress or huntress, clears randomly generated 3D dungeons, collects set and legendary gear that empowers specific skills, sockets support gems, spends passive points on a large tree and crafts items with orbs. It resembles isometric hack-and-slash loot games such as Diablo and Path of Exile.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
+<div id="vig"></div>
+<div id="hud" hidden>
+  <div id="tl"><button id="b-menu" data-open="opcoes" aria-label="Opções"></button><div id="zone"><b></b><span></span></div></div>
+  <div id="target" hidden><b></b><div class="bar"><i></i></div><span></span></div>
+  <div id="tr"><canvas id="map" width="190" height="190"></canvas><div id="rift" hidden><div class="bar"><i></i></div><span></span></div></div>
+  <div id="need"></div>
+  <div id="feed"></div>
+  <div id="dock">
+    <div class="orb life" id="o-life"><canvas width="132" height="132"></canvas><span></span></div>
+    <div id="mid">
+      <div id="buffs"></div>
+      <div id="bar"></div>
+      <div id="xp"><i></i><span></span></div>
+      <div id="links"></div>
+    </div>
+    <div class="orb res" id="o-res"><canvas width="132" height="132"></canvas><span></span></div>
+  </div>
+  <div id="touch" hidden><div id="stick"><i></i></div><div id="pads"></div></div>
+</div>
+<div id="banner"><b></b><span></span></div>
+<div id="panels"></div>
+<div id="tip" hidden></div>
+<div id="toast" role="status"></div>
+<div id="menu"><p id="loading">A acender a fogueira…</p></div>
+<div id="death" hidden></div>
+<script src="vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/items.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/options.js"></script>
+<script src="js/game.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

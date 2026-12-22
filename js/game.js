@@ -1,0 +1,449 @@
+// O jogo em si: zonas, jogador, inimigos, dano, saque. Não sabe nada de menus; avisa-os por eventos.
+(() => {
+  const subs = {}; G.on = (e, f) => (subs[e] = subs[e] || []).push(f); G.emit = (e, d) => (subs[e] || []).forEach(f => f(d));
+  const fx = G.fx, D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), EC = G.ELEM_COLOR;
+  const g = G.game = { hero: null, S: null, z: null, rift: null, hub: null, p: null, texts: [], time: 0, paused: false, in: { dx: 0, dz: 0, aimX: 0, aimZ: 0, hover: null, held: [0, 0, 0, 0, 0, 0], stand: false, auto: false } };
+  let scene, timers = [];
+  g.init = sc => { scene = sc; };
+  const later = (t, f) => timers.push({ t, f, z: g.z });
+  g.text = (x, y, z, s, color, size = 15, life = .8) => { if (g.texts.length > 90) g.texts.shift(); g.texts.push({ x: x + G.rand(-.4, .4), y, z, s, color, size, t: 0, life }); };
+  const note = (s, c = '#e8d8b8') => { if (g.time - (note.last || -9) < .5 && note.s === s) return; note.last = g.time; note.s = s; g.text(g.p.x, 3, g.p.z, s, c, 15, 1); };
+
+  // ------------------------------------------------------------ personagem
+  const SETLOOK = { vendaval: [0x6d7f92, 0xc9d6e2, 0x2c4a6a], montanha: [0x7a3a1c, 0xd08a3a, 0x4a1c10], cometa: [0x8a2a18, 0xf0a03a, 0x4a1420], inverno: [0x4f86b0, 0xd8f0ff, 0x24507a], predador: [0x5a4426, 0xc09a50, 0x35281a], profana: [0x3a2450, 0x9a5ad0, 0x1e1230] };
+  const look = h => { const ch = h.equip.peito, w = h.equip.arma, o = {}; if (ch) { if (ch.set) [o.main, o.trim, o.cloth] = SETLOOK[ch.set]; else o.trim = { normal: 0x8f8a80, magico: 0x7f8fc0, raro: 0xc8a850, lendario: 0xe07a30 }[ch.rarity]; } o.glow = w ? { normal: 0x6a665c, magico: 0x5a78ff, raro: 0xffd23a, lendario: 0xff7a1a, conjunto: 0x3aff5a }[w.rarity] : 0x555555; return o; };
+  g.refresh = () => {
+    const h = g.hero, old = g.S; g.S = G.compute(h); const p = g.p; if (!p) return;
+    if (old) { p.life = Math.min(g.S.life, p.life * g.S.life / old.life); p.es = Math.min(p.es, g.S.es); p.res = Math.min(p.res, g.S.resMax); }
+    const l = look(h), key = JSON.stringify(l); if (key !== p.look) { p.look = key; const rot = p.model ? p.model.root.rotation.y : 0; if (p.model) { p.model.root.removeFromParent(); G.disposeModel(p.model); } p.model = G.heroModel(h.cls, l); p.model.root.rotation.y = rot; scene.add(p.model.root); }
+    G.emit('stats');
+  };
+  g.start = hero => {
+    g.hero = hero; g.rift = null; g.hub = null; g.S = null;
+    if (g.p && g.p.model) { g.p.model.root.removeFromParent(); G.disposeModel(g.p.model); }
+    g.p = { x: 0, z: 0, r: .5, ang: 0, cds: {}, buffs: {}, elemT: {}, comCd: {}, flasks: [60, 60], path: [], goal: null, act: null, t: 0, sentries: [], traps: [], still: 9 };
+    g.refresh(); const p = g.p; p.life = g.S.life; p.es = g.S.es; p.res = hero.cls === 'guerreiro' ? 0 : g.S.resMax;
+    g.toHub();
+  };
+  g.stop = () => { if (g.z) scene.remove(g.z.root); for (const z of [g.hub, g.rift]) if (z) freeZone(z); if (g.p && g.p.model) g.p.model.root.removeFromParent(); g.hero = g.p = g.z = g.hub = g.rift = null; timers = []; g.texts = []; fx.clear(); };
+
+  // ------------------------------------------------------------ zonas
+  const newZone = (kind, map, theme) => ({ kind, map, theme, world: G.buildWorld(map, theme, kind === 'hub'), root: new THREE.Group(), mons: [], projs: [], areas: [], drops: [], objs: [], flow: new Int32Array(G.GRID ** 2).fill(-1), flowT: 0, seen: new Uint8Array(G.GRID ** 2), t: 0 });
+  const freeZone = z => { z.world.dispose(); z.mons.forEach(m => G.disposeModel(m.model)); };
+  const swap = (z, x, y) => {
+    if (g.z) scene.remove(g.z.root); fx.clear(); timers = []; g.texts = [];
+    if (g.z) { for (const q of g.z.projs) q.mesh && q.mesh.removeFromParent(); g.z.projs = []; for (const a of g.z.areas) a.mesh && a.mesh.removeFromParent(); g.z.areas = []; for (const d of g.z.drops) d.beam = null; }
+    g.z = z; if (!z.world.root.parent) z.root.add(z.world.root); scene.add(z.root); const p = g.p; p.x = x; p.z = y; p.path = []; p.goal = null; p.act = null; p.channel = null; p.sentries = []; p.traps = []; p.roll = null; p.inv = 1.5;
+    for (const d of z.drops) dropBeam(d);
+    G.emit('zone', z);
+  };
+  const obj = (z, kind, x, y, label, parts, use, o = {}) => { const m = new THREE.Mesh(G.merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.position.set(x, 0, y); m.rotation.y = o.rot || 0; m.castShadow = m.receiveShadow = true; const e = { kind, x, z: y, r: o.r || 1, label, mesh: m, use, ...o }; z.root.add(m); z.objs.push(e); return e; };
+  const portalAt = (z, x, y, label, color, use) => { const e = obj(z, 'portal', x, y, label, [['torus', [1.35, .13, 20], [0, 1.6, 0], 0x55504a], ['box', [.5, .4, .7], [-1.2, .2, 0], 0x55504a], ['box', [.5, .4, .7], [1.2, .2, 0], 0x55504a]], use, { r: 1.4 }); const d = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); d.position.y = 1.6; e.mesh.add(d); e.swirl = d; e.color = color; return e; };
+  g.toHub = () => {
+    if (!g.hub) {
+      const map = G.generateMap(true), z = g.hub = newZone('hub', map, { ...G.THEMES[0], floor: 0x6a5c4c, wall: 0x54463a, amb: 0x8a7a70, light: 0xffa85a });
+      const [cx, cz] = map.center(map.start);
+      g.portal = portalAt(z, cx, cz - 9, 'Portal das Fendas', 0xff7a2a, () => G.emit('open', 'mapa'));
+      obj(z, 'stash', cx - 8, cz - 6.6, 'Baú', [['box', [1.9, .9, 1.1], [0, .45, 0], 0x5a3a1e], ['cyl', [.55, .55, 1.9, 8], [0, .92, 0], 0x6b4726, [0, 0, Math.PI / 2]], ['box', [.12, 1.2, 1.2], [-.6, .6, 0], 0x9a7a3a], ['box', [.12, 1.2, 1.2], [.6, .6, 0], 0x9a7a3a], ['box', [.3, .34, .1], [0, .84, .6], 0xd0a54a]], () => G.emit('open', 'bau'), { r: 1.3 });
+      const sh = obj(z, 'shop', cx + 8, cz - 6.2, 'Mercadora', [['box', [2.8, 1, .9], [0, .5, .9], 0x5a3a1e], ['box', [3, .1, 1.1], [0, 1.04, .9], 0x7a2a20], ['cone', [.6, 1.5, 8], [0, .75, -.2], 0x4a2a4a], ['ball', [.3], [0, 1.85, -.2], 0xd8ae8a], ['half', [.38, 2], [0, 1.88, -.26], 0x6a3a5a], ['ball', [.16], [-.9, 1.24, .9], 0x7fd0ff], ['box', [.3, .4, .2], [.8, 1.28, .9], 0xd0a54a], ['cyl', [.1, .14, .4], [.3, 1.28, 1], 0xc0182a]], () => G.emit('open', 'loja'), { r: 1.4 });
+      obj(z, 'altar', cx + 8.5, cz + 4.6, 'Relicário', [['cyl', [.9, 1.1, .4, 8], [0, .2, 0], 0x55504a], ['cyl', [.5, .6, .8, 8], [0, .8, 0], 0x6a645c], ['oct', [.55], [0, 1.9, 0], 0xff8a2b], ['torus', [.8, .05, 14], [0, 1.9, 0], 0xd0a54a, [1.2, 0, 0]]], () => G.emit('open', 'relicario'), { r: 1.2 });
+      obj(z, 'fogo', cx, cz + .4, '', [['cyl', [.9, 1, .3, 9], [0, .15, 0], 0x4a443e], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 0, 0]], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 2, 0]], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 4, 0]]], null, { r: 1 });
+      z.fire = [cx, cz + .4]; z.flick = G.flame(z.root, cx, cz + .4); z.seen.fill(1); z.spawn = [cx, cz + 4.5];
+    }
+    if (g.z && g.z.kind === 'rift') { g.z.back = [g.p.x, g.p.z]; }
+    const p = g.p; swap(g.hub, ...g.hub.spawn); p.ang = Math.PI; p.life = g.S.life; p.es = g.S.es; p.flasks = [g.flaskMax(), g.flaskMax()];
+    if (g.rift && g.rift.done) { freeZone(g.rift); g.rift = null; }
+    G.emit('save');
+  };
+  g.flaskMax = () => 60;
+  g.backToRift = () => { if (g.rift) swap(g.rift, ...g.rift.back); };
+  g.enterRift = route => {
+    if (g.rift) { freeZone(g.rift); g.rift = null; }
+    const theme = G.THEMES.find(t => t.id === route.theme), map = G.generateMap(false), z = newZone('rift', map, theme); g.rift = z;
+    z.route = route; z.lvl = G.monsterLevel(route.tier); z.mods = {}; for (const id of route.mods) { const m = G.MAP_MODS.find(x => x.id === id); for (const k of ['life', 'dmg', 'speed', 'elites', 'density', 'res', 'heal', 'cost', 'dark', 'boss']) if (m[k]) z.mods[k] = m[k]; }
+    z.prog = 0; let total = 0; const [sx, sz] = map.center(map.start); z.back = [sx, sz];
+    const spawnAt = r => { for (let i = 0; i < 30; i++) { const x = (r.x + G.rand(1, r.w - 1)) * G.CELL, y = (r.y + G.rand(1, r.h - 1)) * G.CELL; if (G.isFloor(map, x, y)) return [x, y]; } return map.center(r); };
+    const kinds = Object.values(G.MONSTERS);
+    g.z = z; // os monstros nascem na zona nova antes de a mostrarmos
+    for (const r of map.rooms) {
+      if (r === map.start) continue; const packs = Math.max(1, Math.round(r.w * r.h / 42 * (1 + (z.mods.density || 0))));
+      for (let i = 0; i < packs; i++) {
+        const K = G.weighted(kinds, k => k.w * (route.tier === 1 && ['brutamontes', 'inchado'].includes(k.id) ? .3 : 1)), [x, y] = spawnAt(r), elite = Math.random() < .16 * (1 + (z.mods.elites || 0)), pack = { id: Math.random() };
+        const n = elite ? 4 : Math.max(1, Math.round(G.rand(3.4, 6) * (K.pack || 1)));
+        const champs = elite && Math.random() < .5, aff = elite ? Object.keys(G.ELITE_AFFIXES).sort(() => Math.random() - .5).slice(0, G.clamp(1 + Math.floor(route.tier / 5) + (champs ? 0 : 1), 1, 4)) : null;
+        for (let k = 0; k < n; k++) { const m = g.spawn(K.id, x + G.rand(-2.4, 2.4), y + G.rand(-2.4, 2.4), { pack, elite: elite && (champs ? 'campeao' : k === 0 ? 'raro' : null), affixes: elite && (champs || k === 0) ? aff : null }); total += m.weight; }
+      }
+      if (Math.random() < .24) shrine(z, ...spawnAt(r)); if (Math.random() < .2) chest(z, ...spawnAt(r));
+      for (let i = G.randi(0, 3); i > 0; i--) urn(z, ...spawnAt(r));
+    }
+    z.need = total * .62; swap(z, sx, sz); g.p.ang = 0; g.p.life = g.S.life; g.p.es = g.S.es;
+    G.emit('enter', z);
+  };
+  const urn = (z, x, y) => obj(z, 'urn', x, y, '', [['cyl', [.26, .18, .5, 8], [0, .35, 0], 0x8a5a3a], ['cyl', [.16, .26, .16, 8], [0, .68, 0], 0x7a4a2e], ['torus', [.17, .04, 9], [0, .78, 0], 0x9a6a44, [Math.PI / 2, 0, 0]], ['cyl', [.2, .22, .1, 8], [0, .05, 0], 0x6a4028]], null, { r: .5 });
+  const chest = (z, x, y) => obj(z, 'chest', x, y, 'Arca', [['box', [1.4, .7, .9], [0, .35, 0], 0x4a2f1a], ['cyl', [.45, .45, 1.4, 8], [0, .72, 0], 0x5a3a20, [0, 0, Math.PI / 2]], ['box', [.1, .95, 1], [-.45, .5, 0], 0xb08a3a], ['box', [.1, .95, 1], [.45, .5, 0], 0xb08a3a], ['box', [.24, .26, .1], [0, .66, .48], 0xe0b84a]], e => { if (e.used) return; e.used = true; e.label = ''; e.mesh.scale.y = .55; fx.burst(e.x, 1, e.z, 0xffd24a, 40, { up: 7 }); G.emit('sfx', 'chest'); for (let i = 0; i < 3; i++) loot(e, 2.2); gold(e, 6); if (Math.random() < .6) orb(e); }, { r: 1 });
+  const SHR = { poder: ['Altar do Poder', 0xff4a2a, '+60% de dano'], pressa: ['Altar da Pressa', 0xffe04a, '+30% de velocidade'], fonte: ['Altar da Fonte', 0x4a9aff, 'habilidades sem custo'], pedra: ['Altar da Pedra', 0x9affc0, '-60% de dano sofrido'] };
+  const shrine = (z, x, y) => { const k = G.pick(Object.keys(SHR)), [n, c, t] = SHR[k]; obj(z, 'shrine', x, y, n, [['cyl', [.7, .9, .3, 8], [0, .15, 0], 0x55504a], ['cyl', [.3, .45, 1.1, 6], [0, .8, 0], 0x6a645c], ['oct', [.4], [0, 1.8, 0], c]], e => { if (e.used) return; e.used = true; e.label = ''; e.mesh.material.color.set(0x444444); g.p.buffs[k] = 30; fx.ring(x, y, 5, c, .7); fx.burst(x, 2, y, c, 40); note(n + ': ' + t, '#fff0c0'); G.emit('sfx', 'shrine'); }, { r: .9, color: c }); };
+
+  // ------------------------------------------------------------ inimigos: nascer
+  g.spawn = (id, x, y, o = {}) => {
+    const z = g.z, K = o.boss || G.MONSTERS[id], M = z.mods || {}, L = z.lvl;
+    if (!G.isFloor(z.map, x, y)) { const f = G.nearestFloor(z.map, x, y); if (f) [x, y] = f; }
+    const boss = !!o.boss, em = boss ? 46 * (M.boss ? 2 : 1) : o.elite === 'raro' ? 7 : o.elite === 'campeao' ? 4 : 1, sc = boss ? 1.55 : o.elite === 'raro' ? 1.35 : o.elite ? 1.18 : G.rand(.92, 1.06);
+    const has = a => o.affixes && o.affixes.includes(a);
+    const m = { id, K, x, z: y, elite: o.elite, boss, affixes: o.affixes || [], pack: o.pack, r: (boss ? 1.1 : K.r) * sc, scale: sc, max: G.monsterLife(L) * (boss ? 1 : K.life) * em * (1 + (M.life || 0)), dmg: G.monsterDamage(L) * (boss ? 1.7 : K.dmg) * (o.elite ? 1.35 : 1) * (1 + (M.dmg || 0)), speed: (boss ? 3.7 : K.speed) * (1 + (M.speed || 0)) * (has('veloz') ? 1.45 : 1) * G.rand(.94, 1.06), ang: G.rand(0, 6), t: G.rand(0, 9), cd: G.rand(0, 1), weight: boss ? 0 : K.xp * (o.elite ? 3 : 1), awake: !!o.awake, st: {}, act: -1, spec: G.rand(2, 4), slow: 1 };
+    m.hp = m.max; m.model = G.monsterModel(boss ? K.id : id, fx.monShadow); m.model.root.scale.setScalar(sc); m.model.root.position.set(x, 0, y);
+    if (o.elite || boss) { const c = boss ? 0xff3a1a : o.elite === 'raro' ? 0xffc21a : 0x4a7aff, r = new THREE.Mesh(new THREE.RingGeometry(.9, 1.06, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.y = .07; r.scale.setScalar(m.r / sc * 1.35); m.model.root.add(r); }
+    if (o.elite) m.name = o.elite === 'raro' ? G.pick(['Morgrim', 'Ossária', 'Vashka', 'Dente-Podre', 'Ulthar', 'Cega-Luz', 'Bracken', 'Sem-Língua', 'Kharn', 'Velha Sede']) + ', ' + K.name : K.name + ' Campeão'; else m.name = K.name;
+    z.root.add(m.model.root); z.mons.push(m); return m;
+  };
+
+  // ------------------------------------------------------------ dano ao inimigo
+  const alive = m => m.hp > 0 && !m.dead;
+  const PRED = ['multitiro', 'perfurante', 'chuva'];
+  g.hit = (m, I, mul = 1, o = {}) => {
+    if (!alive(m)) return; const S = g.S, p = g.p, B = p.buffs, el = I.elem; let d = I.dmg * mul * G.rand(.88, 1.12);
+    if (B.grito) d *= S.flags.has('juramento') ? 1.75 : 1.25; if (B.poder) d *= 1.6;
+    if (S.flags.has('pred6') && PRED.includes(I.id)) d *= 1 + .7 * p.sentries.length;
+    if (S.flags.has('concilio') && ['fis', 'fogo', 'gelo', 'raio'][Math.floor(g.time / 4) % 4] === el) d *= 2.5;
+    if (S.flags.has('gelida') && (m.st.chill || m.st.freeze)) d *= 1.6;
+    if (m.st.shock) d *= 1.18; if (m.hp < m.max * .35) d *= 1 + I.execute / 100; if (m.elite || m.boss) d *= 1 + I.elite / 100; if (m.affixes.includes('blindado')) d *= .6;
+    const crit = Math.random() * 100 < I.crit; if (crit) d *= 1 + I.critD / 100;
+    if (!(d > 0)) return; // nunca deixar um valor inválido chegar à Vida de um inimigo
+    m.hp -= d; m.flash = .1; wake(m); p.lastHit = m; p.lastHitT = g.time;
+    G.emit('dmg', d); if (G.opt.dano) g.text(m.x, 2.2 * m.scale, m.z, G.fmt(d), crit ? '#ffd84a' : '#f2ece0', crit ? 21 : 14);
+    if (!o.quiet) { fx.burst(m.x, 1.1, m.z, el === 'fis' ? 0xa01810 : EC[el], crit ? 9 : 4, { speed: 4, size: .38, time: .4 }); }
+    if (p.life > 0) { const cap = S.life * .025; let heal = Math.min(cap, d * I.leech / 100) + S.acerto * (o.quiet ? .2 : 1); if (heal > 0) g.heal(heal, true); }
+    if (I.burn || (el === 'fogo' && Math.random() < .2)) m.st.burn = { t: 3, d: Math.max(m.st.burn ? m.st.burn.d : 0, d * .22 * (1 + (S.a.queima || 0) / 100)) }; if (I.chill || o.chill) m.st.chill = 3; if (I.shock) m.st.shock = 4;
+    if (o.freeze) { if (m.boss) m.st.chill = 3; else m.st.freeze = o.freeze * (m.elite ? .5 : 1); } if (o.stun && !m.boss) m.st.stun = o.stun * (m.elite ? .5 : 1);
+    if (o.push && !m.boss) { const a = Math.atan2(m.x - o.px, m.z - o.pz); m.kx = Math.sin(a) * o.push; m.kz = Math.cos(a) * o.push; }
+    if (I.id === 'orbe' && S.flags.has('inv2') && p.cds.nova) p.cds.nova -= .3;
+    if (el !== 'fis') { p.elemT[el] = 6; if (S.flags.has('com2') && I.id !== 'meteoro' && I.id[0] !== '_' && !(p.comCd[el] > 0)) { p.comCd[el] = 3; cast('meteoro', p, m, { free: true, noEcho: true }); } }
+    if (m.hp <= 0) die(m, I);
+  };
+  const wake = m => { if (m.awake) return; m.awake = true; for (const o of g.z.mons) if (o.pack && o.pack === m.pack) o.awake = true; };
+  const die = (m, I) => {
+    m.dead = true; m.hp = 0; m.dt = 0; const p = g.p, S = g.S, z = g.z, h = g.hero; h.kills++; G.emit('sfx', m.boss ? 'boss' : 'die');
+    fx.burst(m.x, 1, m.z, m.K.ghost ? 0x9fd8ff : 0x9a1a10, m.elite ? 34 : 12, { speed: 6, up: 5 }); fx.scorch(m.x, m.z, m.r * 1.5);
+    p.flasks = p.flasks.map(f => Math.min(g.flaskMax(), f + (m.boss ? 60 : m.elite ? 12 : 2.2) * (1 + (S.a.frasco || 0) / 100)));
+    if (I && S.flags.has('braseiro') && m.st.burn) { fx.sphere(m.x, 1, m.z, 3, EC.fogo); later(.05, () => area(m.x, m.z, 3, { ...I, id: '_brasa', elem: 'fogo', leech: 0 }, .8, { quiet: true })); }
+    if (S.flags.has('prof2') && p.cds.sombra > 0 && (p.profN = (p.profN || 0) + 1) >= 10) { p.profN = 0; p.cds.sombra = 0; }
+    if (I && I.id === 'investida' && S.flags.has('ariete')) p.cds.investida = 0;
+    if (m.K.boom && !m.boom) { m.boom = true; fx.warn(m.x, m.z, 3, .7); later(.7, () => { fx.sphere(m.x, .8, m.z, 3, 0x9adf3a, .4); fx.burst(m.x, 1, m.z, 0x9adf3a, 30, { up: 6 }); if (D2(m, p) < 3 + p.r) hurt(m.dmg * 1.2, 'fogo'); }); }
+    const xp = G.monsterXp(z.lvl) * (m.boss ? 40 : m.K.xp * (m.elite === 'raro' ? 6 : m.elite ? 3 : 1)) * (1 + (z.route.bonus || 0) / 250); g.gainXp(xp);
+    if (m.boss) return bossDown(m);
+    const w = m.elite ? 1 : .13 * m.K.xp;
+    if (m.elite) { for (let i = 0; i < (m.elite === 'raro' ? 3 : 1); i++) loot(m, 3); if (Math.random() < .5) orb(m); if (Math.random() < .3) gem(m); gold(m, 3); if (Math.random() < .5) drop({ kind: 'shard', n: 2 + Math.floor(z.route.tier / 3), ...near(m) }); }
+    else { if (Math.random() < w * 1.1) loot(m, 1); if (Math.random() < w * .45) orb(m); if (Math.random() < w * .17) gem(m); if (Math.random() < .28) gold(m, 1); }
+    if (!z.boss) { z.prog += m.weight; if (z.prog >= z.need) callBoss(); }
+  };
+  const callBoss = () => {
+    const z = g.z, p = g.p, B = G.BOSSES[(z.route.tier - 1) % 3]; let at = G.nearestFloor(z.map, p.x + G.rand(-6, 6), p.z - 7) || [p.x, p.z]; z.boss = 1; G.emit('banner', { t: 'O guardião acordou', s: B.name }); G.emit('sfx', 'horn'); fx.warn(at[0], at[1], 3.4, 1.8, 0xff5a1a);
+    later(1.8, () => { z.boss = g.spawn(B.id, at[0], at[1], { boss: { ...B, xp: 1 }, awake: true }); z.boss.name = B.name; fx.ring(at[0], at[1], 9, B.color, .8); fx.burst(at[0], 1, at[1], B.color, 120, { speed: 11, up: 9, time: 1 }); fx.kick(1); fx.light(at[0], 4, at[1], B.color, 260); });
+  };
+  const bossDown = m => {
+    const z = g.z, h = g.hero, t = z.route.tier; z.done = true; fx.kick(1.2); fx.burst(m.x, 2, m.z, 0xffc04a, 200, { speed: 13, up: 13, time: 1.4 }); fx.ring(m.x, m.z, 14, 0xffc04a, 1);
+    for (const o of z.mons) if (o.sum && alive(o)) { o.hp = 0; o.dead = true; o.dt = 0; }
+    const up = z.t < 120 ? 3 : z.t < 300 ? 2 : 1, first = t >= h.maxTier; if (first) h.maxTier = t + up; h.bestTimes[t] = Math.min(h.bestTimes[t] || 1e9, Math.round(z.t));
+    for (let i = 0; i < 5; i++) loot(m, 6); gold(m, 12); orb(m); orb(m); drop({ kind: 'gem', id: 'gemaHab', n: 1, ...near(m) }); if (first || Math.random() < .5) drop({ kind: 'gem', id: 'gemaSup', n: 1, ...near(m) }); drop({ kind: 'shard', n: 8 + t * 2, ...near(m) });
+    // cada guardião larga pelo menos um item que manda na build; no início, de uma habilidade que já possas usar
+    for (let i = 0; i < 1 + (z.mods.boss ? 1 : 0) + (t > 2 && Math.random() < .5 ? 1 : 0); i++) { const early = Object.values(G.LEGENDS).filter(l => l.cls === h.cls && G.SKILLS[l.skill].lvl <= h.level + 1); drop({ kind: 'item', it: t <= 2 && early.length ? G.makeItem({ ilvl: ilvl(), cls: h.cls, legend: G.pick(early).id }) : G.makeItem({ ilvl: ilvl(), cls: h.cls, rarity: Math.random() < .68 && ilvl() >= 6 ? 'conjunto' : 'lendario' }), ...near(m) }); }
+    const f = G.nearestFloor(z.map, m.x, m.z - 4) || [m.x, m.z]; later(1, () => { portalAt(z, f[0], f[1], 'Voltar ao Santuário', 0x4a9aff, () => g.toHub()); fx.ring(f[0], f[1], 4, 0x4a9aff); });
+    G.emit('banner', { t: 'Fenda fechada', s: `${G.clock(z.t)}${first ? ` · desbloqueaste o escalão ${h.maxTier}` : ''}` }); G.emit('save');
+  };
+  G.clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  // ------------------------------------------------------------ saque
+  const near = e => { const f = [e.x + G.rand(-2, 2), e.z + G.rand(-2, 2)]; return G.isFloor(g.z.map, f[0], f[1]) ? { x: f[0], z: f[1] } : { x: e.x, z: e.z }; };
+  const ilvl = () => Math.min(G.MAX_ILVL, g.z.lvl);
+  const mf = () => g.S.mf + (g.z.route ? g.z.route.bonus : 0) + g.z.route.tier * 3;
+  const loot = (e, boost) => drop({ kind: 'item', it: G.makeItem({ ilvl: ilvl(), cls: g.hero.cls, mf: mf(), boost }), ...near(e) });
+  const gold = (e, k) => { for (let i = 0; i < Math.min(4, k); i++) drop({ kind: 'gold', n: Math.max(1, Math.round(G.rand(4, 9) * (1 + g.z.lvl * .5) * k / Math.min(4, k) * (1 + g.S.gold / 100))), ...near(e) }); };
+  const orb = e => drop({ kind: 'orb', id: G.weighted(Object.keys(G.ORBS), k => G.ORBS[k].w), n: 1, ...near(e) });
+  const gem = e => drop({ kind: 'gem', id: Math.random() < .62 ? 'gemaHab' : 'gemaSup', n: 1, ...near(e) });
+  const DG = {};
+  const dropGeo = k => DG[k] || (DG[k] = G.merge({ gold: [['cyl', [.2, .2, .06, 8], [0, .05, 0], 0xf0c040], ['cyl', [.18, .18, .06, 8], [.2, .05, .14], 0xe0b030], ['cyl', [.18, .18, .06, 8], [.05, .12, .05], 0xffd860]], orb: [['ball', [.2], [0, .3, 0], 0xffffff]], gem: [['oct', [.24], [0, .32, 0], 0xffffff]], shard: [['oct', [.2], [0, .26, 0], 0xffffff, 0, [.6, 1.5, .6]]], item: [['box', [.5, .16, .34], [0, .12, 0], 0xffffff], ['box', [.16, .1, .7], [.1, .2, 0], 0xcccccc, [0, .7, 0]]] }[k]));
+  const drop = d => {
+    d.color = d.kind === 'item' ? G.RARITY[d.it.rarity].color : d.kind === 'orb' ? G.ORBS[d.id].color : d.kind === 'gem' ? G.GEMS[d.id].color : d.kind === 'shard' ? '#e0303a' : '#f0c040'; d.label = d.kind === 'item' ? G.itemName(d.it) : d.kind === 'orb' ? G.ORBS[d.id].name : d.kind === 'gem' ? G.GEMS[d.id].name : d.kind === 'shard' ? `${d.n} Estilhaços` : `${d.n} de ouro`; d.t = 0;
+    d.mesh = new THREE.Mesh(dropGeo(d.kind), new THREE.MeshLambertMaterial({ vertexColors: true, color: d.kind === 'gold' ? 0xffffff : d.color, emissive: d.kind === 'gold' ? 0x604010 : d.color, emissiveIntensity: .45 })); d.mesh.position.set(d.x, 0, d.z); d.mesh.rotation.y = G.rand(0, 6); g.z.root.add(d.mesh); g.z.drops.push(d); dropBeam(d);
+    if (d.beam) { fx.light(d.x, 2, d.z, d.color, 120); G.emit('sfx', d.it.rarity === 'conjunto' ? 'set' : 'legend'); } else if (d.kind !== 'gold') G.emit('sfx', d.kind === 'item' ? 'drop' : 'orbdrop'); return d;
+  };
+  g.drop = drop;
+  G.ownedPieces = () => { const o = {}, h = g.hero; if (h) for (const it of [...Object.values(h.equip), ...h.bag, ...h.stash]) if (it && it.set) (o[it.set] = o[it.set] || new Set()).add(it.slot); return o; };
+  const dropBeam = d => { if (d.kind === 'item' && ['lendario', 'conjunto'].includes(d.it.rarity)) d.beam = fx.beam(d.x, d.z, d.color); else if (d.kind === 'orb' && G.ORBS[d.id].w < 12) d.beam = null; };
+  g.shown = d => d.kind !== 'item' || G.RARITY[d.it.rarity].order >= G.FILTERS[G.opt.filtro].min || g.showAll;
+  const take = d => {
+    const h = g.hero;
+    if (d.kind === 'item') { const i = h.bag.indexOf(null); if (i < 0) { note('Inventário cheio', '#ff9a7a'); return false; } h.bag[i] = d.it; d.it.fresh = true; G.emit('loot', d.it); G.emit('sfx', 'pick'); }
+    else if (d.kind === 'gold') { h.gold += d.n; if (g.S.flags.has('avarento')) g.heal(g.S.life * .03); G.emit('sfx', 'gold'); }
+    else if (d.kind === 'orb') { h.orbs[d.id] = (h.orbs[d.id] || 0) + d.n; g.text(d.x, 1.6, d.z, d.label, d.color, 14, 1.2); G.emit('sfx', 'orb'); }
+    else if (d.kind === 'gem') { h.gems[d.id] = (h.gems[d.id] || 0) + d.n; g.text(d.x, 1.6, d.z, d.label, d.color, 14, 1.4); G.emit('gem', d.id); G.emit('sfx', 'orb'); }
+    else { h.shards += d.n; g.text(d.x, 1.6, d.z, `+${d.n} Estilhaços`, d.color, 14, 1.2); G.emit('sfx', 'orb'); }
+    d.gone = true; d.mesh.removeFromParent(); d.mesh.material.dispose(); if (d.beam) fx.kill(d.beam); G.emit('inv'); return true;
+  };
+  g.take = take;
+  g.gainXp = n => { const h = g.hero; if (h.level >= G.MAX_LEVEL) { h.xp = 0; return; } h.xp += n; while (h.level < G.MAX_LEVEL && h.xp >= G.xpFor(h.level)) { h.xp -= G.xpFor(h.level); h.level++; const p = g.p; g.refresh(); p.life = g.S.life; p.es = g.S.es; p.res = Math.max(p.res, g.S.resMax * .7); fx.beam && fx.ring(p.x, p.z, 7, 0xffd86a, .9); fx.burst(p.x, 1, p.z, 0xffd86a, 110, { up: 12, speed: 4, time: 1.2 }); fx.light(p.x, 4, p.z, 0xffd86a, 200); G.emit('level', h.level); G.emit('sfx', 'level'); } };
+
+  // ------------------------------------------------------------ formas de ataque
+  const breakUrns = (x, y, r) => { for (const e of g.z.objs) if (e.kind === 'urn' && !e.used && Math.hypot(e.x - x, e.z - y) < r + .4) { e.used = true; e.mesh.visible = false; fx.burst(e.x, .5, e.z, 0xa06a40, 14, { up: 5 }); G.emit('sfx', 'urn'); if (Math.random() < .5) gold(e, 1); else if (Math.random() < .12) orb(e); } };
+  const area = (x, y, r, I, mul, o = {}) => { let n = 0; for (const m of g.z.mons) if (alive(m) && Math.hypot(m.x - x, m.z - y) < r + m.r) { g.hit(m, I, mul, { px: x, pz: y, ...o }); n++; } breakUrns(x, y, r); return n; };
+  const cone = (x, y, ang, r, arc, I, mul, o = {}) => { let n = 0; for (const m of g.z.mons) { if (!alive(m)) continue; const d = Math.hypot(m.x - x, m.z - y); if (d > r + m.r) continue; let a = Math.abs(((Math.atan2(m.x - x, m.z - y) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (a < arc / 2 || d < m.r + .6) { g.hit(m, I, mul, { px: x, pz: y, ...o }); n++; } } breakUrns(x + Math.sin(ang) * r * .5, y + Math.cos(ang) * r * .5, r * .6); return n; };
+  const PG = {}, PM = {};
+  const projMesh = (kind, color) => {
+    const geo = PG[kind] || (PG[kind] = G.merge({ flecha: [['cyl', [.03, .03, .95, 4], [0, 0, 0], 0xffffff, [Math.PI / 2, 0, 0]], ['cone', [.09, .26, 4], [0, 0, .56], 0xffffff, [Math.PI / 2, 0, 0]]], bola: [['ball', [.26], [0, 0, 0], 0xffffff]], orbe: [['ball', [.55, 1], [0, 0, 0], 0xffffff], ['oct', [.72], [0, 0, 0], 0xaad8ff]], fenda: [['box', [1.5, .5, .4], [0, -.7, 0], 0xffffff], ['cone', [.3, 1, 4], [-.4, -.4, .1], 0xffffff], ['cone', [.36, 1.3, 4], [.2, -.3, 0], 0xffffff]], osso: [['cyl', [.05, .05, .8, 5], [0, 0, 0], 0xffffff, [Math.PI / 2, 0, 0]]], tornado: [['cone', [.8, 2.2, 8], [0, 0, 0], 0xffffff, [Math.PI, 0, 0]]] }[kind]));
+    const k = kind + color, mat = PM[k] || (PM[k] = new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: kind === 'tornado', opacity: kind === 'tornado' ? .35 : 1 })); return new THREE.Mesh(geo, mat);
+  };
+  const shoot = o => { const q = { r: .35, y: 1.15, t: 0, pierce: 0, chain: 0, hitSet: new Set(), trail: true, ...o }; q.vx = Math.sin(q.ang) * q.speed; q.vz = Math.cos(q.ang) * q.speed; q.life = q.range / q.speed; q.color = q.color ?? (q.I ? EC[q.I.elem] : 0xff8a4a); q.mesh = projMesh(q.kind || 'bola', q.color); if (q.size) q.mesh.scale.setScalar(q.size); q.mesh.position.set(q.x, q.y, q.z); q.mesh.rotation.y = q.ang; scene.add(q.mesh); g.z.projs.push(q); return q; };
+  const fan = (n, gap, f) => { for (let i = 0; i < n; i++) f((i - (n - 1) / 2) * gap); };
+  const ground = o => { const a = { t: 0, tick: .25, nt: 0, ...o }; if (!a.vis && a.color) a.vis = fx.zone(a.x, a.z, a.r, a.color, a.dur); g.z.areas.push(a); return a; };
+
+  // ------------------------------------------------------------ habilidades
+  // cast(id, origem, alvo): o que acontece no instante do golpe. Sentinelas e ecos passam por aqui também.
+  const cast = g.cast = (id, from, to, o = {}) => {
+    const S = g.S, I = S.info[id], K = I.K, F = S.flags, p = g.p, c = EC[I.elem], x = from.x, y = from.z, ang = Math.atan2(to.x - x, to.z - y), mul = o.mul || 1, R = I.radius; let ax = to.x, az = to.z;
+    if (K.range) { const d = Math.hypot(ax - x, az - y); if (d > K.range) { ax = x + (ax - x) / d * K.range; az = y + (az - y) / d * K.range; } }
+    const P = { x: x + Math.sin(ang) * .7, z: y + Math.cos(ang) * .7, speed: K.speed, range: K.range, I, mul, pierce: I.pierce, chain: I.chain };
+    if (I.echo && !o.noEcho) later(.26, () => { if (g.p.life > 0) cast(id, from, to, { ...o, noEcho: true }); });
+    if (!o.quiet) G.emit('sfx', 'cast_' + (K.mult ? I.elem === 'fis' ? K.anim === 'shoot' ? 'bow' : 'melee' : I.elem : 'util'));
+    switch (id) {
+      case 'golpe': { const all = F.has('perpetuo'), n = cone(x, y, ang, 3.3, all ? 6.3 : 2.1, I, mul, { push: 3 }); fx.slash(x, y, ang, 3.4, all ? 6.2 : 2.2, all ? 0xffb04a : 0xf0e0c8); if (n && !o.free) g.gain(K.gain + (n - 1) * 2); break; }
+      case 'martelo': { const d = Math.min(2.6, Math.hypot(ax - x, az - y)), hx = x + Math.sin(ang) * d, hz = y + Math.cos(ang) * d; area(hx, hz, R, I, mul, { push: 5 }); fx.ring(hx, hz, R, 0xffc080); fx.scorch(hx, hz, R * .8); fx.burst(hx, .3, hz, 0xc09a70, 26, { up: 7, speed: 7 }); fx.kick(.35); if (F.has('colosso') && !o.noWave) later(.3, () => { area(hx, hz, R * 1.7, I, mul * .8, { stun: .6 }); fx.ring(hx, hz, R * 1.7, 0xff8a3a, .5); fx.kick(.5); fx.burst(hx, .3, hz, 0xff8a3a, 40, { up: 9, speed: 10 }); }); break; }
+      case 'redemoinho': area(x, y, R, I, mul, { quiet: Math.random() < .5 }); fx.slash(x, y, g.time * 22, R, 4.6, F.has('vend6') ? 0x9adcff : 0xe8dcc8); if (F.has('ciclone')) for (const m of g.z.mons) if (alive(m) && !m.boss && D2(m, p) < 8 && D2(m, p) > 1.6) { const a = Math.atan2(p.x - m.x, p.z - m.z); G.moveCircle(g.z.map, m, Math.sin(a) * .7, Math.cos(a) * .7); } if (F.has('vend6') && !o.noT && Math.random() < .4) shoot({ ...P, x, z: y, ang: G.rand(0, 6.28), speed: 5, range: 9, kind: 'tornado', color: 0x9adcff, pierce: 99, chain: 0, mul: mul * .5, r: .9, trail: false, spin: true }); break;
+      case 'salto': break; // resolve-se ao cair, em land()
+      case 'fenda': fan((F.has('tremor') ? 3 : 1) + I.projs, .3, a => shoot({ ...P, ang: ang + a, kind: 'fenda', color: 0xd8a070, pierce: 99, r: 1.05, y: .8, crack: true })); fx.kick(.2); break;
+      case 'terramoto': quake(x, y, mul); break;
+      case 'investida': case 'sombra': break;
+      case 'grito': p.buffs.grito = I.dur * (F.has('juramento') ? 2 : 1); if (F.has('juramento')) g.heal(S.life * .3); fx.ring(x, y, 9, 0xffb04a, .6); fx.burst(x, 1.6, y, 0xffb04a, 50, { speed: 9 }); for (const m of g.z.mons) if (alive(m) && D2(m, p) < 9) { wake(m); if (!m.boss) m.st.stun = .8; } g.gain(K.gain); break;
+      case 'dardo': fan(1 + I.projs, .16, a => shoot({ ...P, ang: ang + a, pierce: F.has('centelha') ? 99 : I.pierce, gain: o.free ? 0 : K.gain, size: .8 })); break;
+      case 'bolafogo': fan((F.has('contida') ? 3 : 1) + I.projs, .22, a => shoot({ ...P, ang: ang + a, boom: R, size: 1.3 })); break;
+      case 'nova': area(x, y, R, I, mul, { freeze: 2 }); fx.ring(x, y, R, c, .5); fx.disc(x, y, R, c, .7, .35); fx.burst(x, .6, y, 0xcfefff, 70, { speed: R * 2.6, up: 3, g: -4 }); fx.light(x, 2, y, c, 130); if (F.has('inv4')) p.buffs.inv4 = 5; break;
+      case 'cadeia': {
+        const far = F.has('trovao'); let n = 5 + I.chain + I.projs + (far ? 5 : 0), cur = null, px = x, pz = y, py = 1.7; const used = new Set(), live = g.z.mons.filter(alive);
+        let first = live.filter(m => D2(m, from) < K.range + m.r).sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z))[0];
+        if (!first || Math.hypot(first.x - to.x, first.z - to.z) > 7) { fx.bolt(x, 1.7, y, ax, .3, az); break; }
+        for (cur = first; cur && n-- > 0;) { fx.bolt(px, py, pz, cur.x, 1.1, cur.z); g.hit(cur, I, mul); used.add(cur); px = cur.x; pz = cur.z; py = 1.1; const prev = cur; let c2 = live.filter(m => alive(m) && m !== prev && !used.has(m) && Math.hypot(m.x - px, m.z - pz) < 7); if (!c2.length && far) c2 = live.filter(m => alive(m) && (m !== prev || m.boss || m.elite) && Math.hypot(m.x - px, m.z - pz) < 7); cur = c2.sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz))[0]; }
+        fx.light(px, 2, pz, c, 110); break; }
+      case 'teleporte': { const f = G.isFloor(g.z.map, ax, az) ? [ax, az] : G.nearestFloor(g.z.map, ax, az, 4); if (!f) break; fx.burst(x, 1, y, c, 40); fx.ring(x, y, 2, c); p.x = f[0]; p.z = f[1]; p.path = []; p.inv = Math.max(p.inv, .3); fx.burst(p.x, 1, p.z, c, 40); fx.ring(p.x, p.z, 2.4, c); fx.light(p.x, 2, p.z, c, 90); if (F.has('vazio')) cast('nova', p, p, { free: true, noEcho: true }); break; }
+      case 'orbe': fan(1 + I.projs, .4, a => shoot({ ...P, ang: ang + a, kind: 'orbe', color: 0x9fe0ff, pierce: 99, chain: 0, r: .1, orb: R, mul, spin: true })); break;
+      case 'meteoro': { const n = F.has('cadente') && !o.small ? 3 : 1; for (let i = 0; i < n; i++) { const mx = i ? ax + G.rand(-3.6, 3.6) : ax, mz = i ? az + G.rand(-3.6, 3.6) : az; meteor(mx, mz, R * (i ? .75 : 1), I, mul * (i ? .6 : 1), K.delay + i * .18); } break; }
+      case 'hidra': { const mx = F.has('cabecas') ? 3 : 1, hs = g.z.areas.filter(a => a.kind === 'hidra'); while (hs.length >= mx) hs.shift().t = 1e9; const m = new THREE.Mesh(G.merge([['cone', [.35, 1.5, 6], [0, .7, 0], 0xff7a2a, [.25, 0, 0]], ['cone', [.28, 1.3, 6], [-.45, .6, 0], 0xff5a1a, [.2, 0, .4]], ['cone', [.28, 1.3, 6], [.45, .6, 0], 0xff5a1a, [.2, 0, -.4]], ['cyl', [.8, 1, .2, 9], [0, .1, 0], 0x4a1a0c]]), new THREE.MeshBasicMaterial({ vertexColors: true })); m.position.set(ax, 0, az); scene.add(m); fx.ring(ax, az, 2, c); ground({ kind: 'hidra', x: ax, z: az, r: 1, dur: I.dur, tick: .7 / I.speed, I, mul, mesh: m }); break; }
+      case 'tiro': fan(1 + I.projs, .12, a => shoot({ ...P, ang: ang + a, kind: 'flecha', color: 0xf0e4cc, gain: o.free ? 0 : K.gain })); break;
+      case 'multitiro': fan(9 + I.projs * 2, .1, a => shoot({ ...P, ang: ang + a, kind: 'flecha', color: F.has('prof6') ? 0xb070ff : F.has('horizonte') ? 0xff9a4a : 0xf0e4cc, boom: F.has('horizonte') ? 1.7 : 0, boomMul: .5 })); break;
+      case 'leque': area(x, y, R, I, mul, { chill: true }); fx.ring(x, y, R, 0xd8e0ea, .3); for (let i = 0; i < 14; i++) shoot({ x, z: y, ang: i * .449, speed: 26, range: R, dud: true, kind: 'flecha', color: 0xdfe6ee }); break;
+      case 'perfurante': fan(1 + I.projs, .14, a => shoot({ ...P, ang: ang + a, kind: 'flecha', color: 0xc0a8ff, size: 1.8, pierce: 99, r: .7, back: F.has('vibora'), glow: true })); break;
+      case 'armadilha': { const n = F.has('furtivo') ? 3 : 1; for (let i = 0; i < n; i++) { const tx = ax + (i ? G.rand(-2.6, 2.6) : 0), tz = az + (i ? G.rand(-2.6, 2.6) : 0); if (!G.isFloor(g.z.map, tx, tz)) continue; const m = new THREE.Mesh(G.merge([['cyl', [.4, .5, .14, 8], [0, .08, 0], 0x55504a], ['ball', [.18], [0, .2, 0], 0xff6a20], ['cone', [.07, .3, 4], [.3, .24, 0], 0x9a9da2], ['cone', [.07, .3, 4], [-.3, .24, 0], 0x9a9da2]]), new THREE.MeshBasicMaterial({ vertexColors: true })); m.position.set(tx, 0, tz); scene.add(m); p.traps.push(ground({ kind: 'trap', x: tx, z: tz, r: R, dur: 40, tick: .1, I, mul, mesh: m, arm: n > 1 ? 0 : .5 })); } p.traps = p.traps.filter(t => t.t < t.dur); while (p.traps.length > (n > 1 ? 9 : 5)) p.traps.shift().t = 1e9; break; }
+      case 'chuva': ground({ kind: 'chuva', x: ax, z: az, r: R, dur: I.dur, tick: .25, I, mul: mul * .25 / K.dur, color: 0x7fc8ff, follow: F.has('tempestade') }); break;
+      case 'sentinela': { const mx = 2 + (F.has('pred2') ? 2 : 0); while (p.sentries.length >= mx) p.sentries.shift().t = 1e9; const m = new THREE.Mesh(G.merge([['cone', [.12, 1.2, 4], [-.3, .5, .2], 0x5b3d22, [.3, 0, -.3]], ['cone', [.12, 1.2, 4], [.3, .5, .2], 0x5b3d22, [.3, 0, .3]], ['cone', [.12, 1.2, 4], [0, .5, -.3], 0x5b3d22, [-.3, 0, 0]], ['box', [.4, .36, .6], [0, 1.2, 0], 0x7a5a2a], ['torus', [.5, .05, 9, 2.6], [0, 1.2, .2], 0xa0a4aa, [Math.PI / 2, 0, .27]], ['ball', [.12], [0, 1.44, 0], 0x7aff5a]]), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; m.position.set(ax, 0, az); scene.add(m); fx.ring(ax, az, 1.6, 0x9adf6a); p.sentries.push(ground({ kind: 'sentinela', x: ax, z: az, r: 1, dur: F.has('pred2') ? 1e8 : I.dur, tick: .55 / I.speed, I, mul, mesh: m })); break; }
+    }
+    if (F.has('pred4') && PRED.includes(id) && !o.sentry) for (const s of p.sentries) cast(id, s, to, { sentry: true, free: true, quiet: true, mul: .6 });
+  };
+  const quake = (x, y, mul) => { const I = g.S.info.terramoto; g.p.quakes = (g.p.quakes || []).filter(q => q.t < q.dur); g.p.quakes.push(ground({ kind: 'quake', x, z: y, r: I.radius, dur: I.dur, tick: .4, I, mul: mul * .4 / I.K.dur, color: 0xff5a1a })); fx.kick(.5); fx.burst(x, .3, y, 0xff7a2a, 50, { speed: 8, up: 8 }); fx.light(x, 2, y, 0xff5a1a, 140); };
+  const rock = () => PG.rock || (PG.rock = G.merge([['ball', [1, 1], [0, 0, 0], 0x5a2a18], ['ball', [.8, 0], [.3, .2, .2], 0xff8a3a], ['ball', [.7, 0], [-.3, -.2, .3], 0xff5a1a]]));
+  const meteor = (x, z, r, I, mul, delay, foe) => {
+    const m = new THREE.Mesh(rock(), PM.rock || (PM.rock = new THREE.MeshBasicMaterial({ vertexColors: true }))); m.scale.setScalar(r * .26); if (!foe) fx.zone(x, z, r, 0xff7a2a, delay);
+    fx.add(m, delay, q => { const k = 1 - q; m.position.set(x - k * 7, .5 + k * 17, z - k * 5); m.rotation.x = q * 9; m.rotation.z = q * 6; if (Math.random() < .7) fx.burst(m.position.x, m.position.y, m.position.z, 0xff7a2a, 2, { size: 1.1, speed: 1, up: 1, g: 0, time: .5 }); });
+    later(delay, () => { fx.sphere(x, .6, z, r, 0xff8a3a, .4); fx.ring(x, z, r * 1.15, 0xffb04a, .45); fx.scorch(x, z, r); fx.burst(x, .6, z, 0xff7a2a, 46, { speed: 9, up: 9, size: .7, time: .8 }); fx.light(x, 3, z, 0xff7a2a, 190); fx.kick(.4); G.emit('sfx', 'boom'); if (foe) { if (Math.hypot(g.p.x - x, g.p.z - z) < r + .3) hurt(foe, 'fogo'); } else { area(x, z, r, I, mul); ground({ kind: 'burn', x, z, r: r * .8, dur: 2.4 * (I.dur || 1) || 2.4, tick: .4, I: { ...I, id: '_burn', dmg: I.dmg, leech: 0 }, mul: mul * .05, color: 0xff6a1f }); } });
+  };
+
+  // ------------------------------------------------------------ jogador
+  g.gain = n => { g.p.res = Math.min(g.S.resMax, g.p.res + n); };
+  g.heal = (n, quiet) => { const p = g.p; if (p.life <= 0) return; n *= 1 - ((g.z.mods && g.z.mods.heal) || 0); if (!quiet && p.life < g.S.life && n > 1) g.text(p.x, 2.8, p.z, '+' + G.fmt(n), '#7fe07a', 14); p.life = Math.min(g.S.life, p.life + n); };
+  const hurt = g.hurt = (n, el, src, dot) => {
+    const p = g.p, S = g.S, F = S.flags; if (p.life <= 0 || p.inv > 0 || g.god) return;
+    if (!dot) { if (Math.random() < S.dodge) { g.text(p.x, 2.8, p.z, 'Esquiva', '#bfe8a0', 13); return; } if (el === 'fis' && Math.random() * 100 < S.block) { g.text(p.x, 2.8, p.z, 'Bloqueio', '#c8d0da', 13); G.emit('sfx', 'block'); return; } }
+    if (el === 'fis') n *= 1 - S.mitig * (p.buffs.grito ? 1.2 : 1); else n *= 1 - (Math.max(-60, S.res[el] - ((g.z.mods && g.z.mods.res) || 0))) / 100;
+    if (p.buffs.grito) n *= .85; if (p.buffs.pedra) n *= .4; n *= S.taken;
+    if (F.has('vend4') && p.channel === 'redemoinho') n *= .5; if (F.has('inv4') && p.buffs.inv4) n *= .5; if (F.has('prof4') && p.buffs.prof4) n *= .5;
+    if (F.has('com4')) n *= Math.pow(.82, ['fogo', 'gelo', 'raio'].filter(e => p.elemT[e] > 0).length);
+    if (F.has('mont4') && (p.quakes || []).some(q => q.t < q.dur && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 2)) n *= .6;
+    if (src && S.a.espinhos && el === 'fis') g.hit(src, { ...S.info[g.hero.bar[0]] || S.info[Object.keys(S.info)[0]], id: '_esp', dmg: n * S.a.espinhos / 100 * 6, leech: 0, elem: 'fis' }, 1, { quiet: true });
+    p.still = 0; if (F.has('mente')) { const t = Math.min(p.res * S.life / 200, n * .35); n -= t; p.res -= t / S.life * 200; }
+    if (p.es > 0) { const t = Math.min(p.es, n); p.es -= t; n -= t; }
+    p.life -= n; p.hurtT = .25; if (n > S.life * .12) { fx.kick(.3); } if (!dot && n > 0) G.emit('sfx', 'hurt');
+    if (p.life <= 0) { if (F.has('vigilia') && !(p.cds._vig > 0)) { p.cds._vig = 60; p.life = S.life * .4; p.inv = 1.5; fx.ring(p.x, p.z, 6, 0xffe0a0, .6); note('A Vigília segurou-te', '#ffe0a0'); return; } p.life = 0; p.channel = null; p.act = null; p.path = []; g.hero.deaths++; const h = g.hero; h.xp = Math.max(0, h.xp - G.xpFor(h.level) * .08); fx.burst(p.x, 1, p.z, 0xa01810, 60, { up: 7 }); G.emit('sfx', 'death'); G.emit('dead'); G.emit('save'); }
+  };
+  g.revive = () => { const p = g.p; p.life = g.S.life; p.es = g.S.es; p.inv = 3; p.flasks = [Math.max(30, p.flasks[0]), Math.max(30, p.flasks[1])]; p.model.root.rotation.x = 0; fx.ring(p.x, p.z, 5, 0xffe0a0, .7); };
+  g.flask = i => { const p = g.p; if (!p || p.life <= 0 || p.flasks[i] < 20 || p.buffs['fr' + i]) { if (p && p.flasks[i] < 20) note('Frasco sem cargas', '#c8b8a0'); return; } p.flasks[i] -= 20; p.buffs['fr' + i] = i ? 2 : 1.6; if (!i) g.heal(g.S.life * .2); G.emit('sfx', 'flask'); fx.burst(p.x, 1.4, p.z, i ? new THREE.Color(g.S.C.resColor).getHex() : 0xff3a3a, 24, { up: 5, speed: 2 }); };
+  g.dodge = () => { const p = g.p, n = g.in; if (!p || p.life <= 0 || p.roll || p.cds._roll > 0 || (p.act && p.act.lock)) return; let dx = n.dx, dz = n.dz; if (!dx && !dz) { if (p.path.length && G.opt.mover !== 1) { dx = p.path[0][0] - p.x; dz = p.path[0][1] - p.z; } else { dx = n.aimX - p.x; dz = n.aimZ - p.z; } } const L = Math.hypot(dx, dz) || 1; p.roll = { t: 0, dur: .38, dx: dx / L, dz: dz / L }; p.inv = Math.max(p.inv || 0, .32); p.cds._roll = .75; p.act = null; p.channel = null; p.ang = Math.atan2(dx, dz); p.path = []; G.emit('sfx', 'roll'); };
+  g.moveTo = (x, y) => { const p = g.p; if (p.life <= 0) return; p.goal = null; p.path = G.wide(g.z.map, p.x, p.z, x, y) ? [[x, y]] : G.findPath(g.z.map, p.x, p.z, x, y); };
+  g.goTo = (kind, ref) => { const p = g.p; if (p.life <= 0) return; g.moveTo(ref.x, ref.z); p.goal = { kind, ref }; };
+  g.interact = () => { const p = g.p, z = g.z; if (!p || p.life <= 0) return; let best = null, bd = 4.5; for (const o of z.objs) if (o.use && !o.used) { const d = D2(o, p) - o.r; if (d < bd) { bd = d; best = ['use', o]; } } for (const d of z.drops) if (!d.gone && g.shown(d)) { const k = D2(d, p); if (k < bd) { bd = k; best = ['pick', d]; } } if (best) g.goTo(...best); return !!best; };
+  g.useCost = I => { let c = I.cost * (1 + ((g.z.mods && g.z.mods.cost) || 0)); return g.p.buffs.fonte ? 0 : c; };
+  const pay = I => { const p = g.p, c = g.useCost(I); if (!c) return true; if (g.S.flags.has('sangue')) { const l = c / 100 * g.S.life * .35; if (p.life <= l) return false; p.life -= l; return true; } if (p.res < c) return false; p.res -= c; return true; };
+  const tryUse = (slot, n) => {
+    const h = g.hero, id = h.bar[slot], p = g.p; if (!id || p.act || p.roll) return false; if (g.z.kind === 'hub') { return false; }
+    if (!G.skillUnlocked(h, id)) return false; const I = g.S.info[id], K = I.K;
+    if (p.cds[id] > 0) return false; let tx = n.aimX, tz = n.aimZ, tg = n.hover && n.hover.hp > 0 ? n.hover : null;
+    if (n.auto || (!tg && K.range <= 4 && !n.stand)) { const near = nearest(p.x, p.z, n.auto ? K.range > 4 || !K.range ? 16 : 12 : 0); if (n.auto && near) { tg = near; } else if (n.auto) { tx = p.x + Math.sin(p.ang) * 6; tz = p.z + Math.cos(p.ang) * 6; } }
+    if (tg) { tx = tg.x; tz = tg.z; if (K.tags.includes('corpo') && K.range && K.range < 5 && !n.stand && !(n.dx || n.dz)) { if (D2(tg, p) > K.range + tg.r - .3) { if (!p.path.length || g.time - (p.chT || 0) > .2) { p.chT = g.time; g.moveTo(tg.x, tg.z); } p.chasing = .15; return true; } } }
+    if (K.channel) { if (p.channel !== id) { if (p.res < g.useCost(I) * .5 && !g.S.flags.has('sangue')) { note('Falta ' + g.S.C.res); return false; } p.channel = id; p.chN = 0; } return true; }
+    if (!pay(I)) { note(g.S.flags.has('sangue') ? 'Vida insuficiente' : 'Falta ' + g.S.C.res); return false; }
+    const ang = Math.atan2(tx - p.x, tz - p.z); p.ang = ang; p.path = []; if (I.cd) p.cds[id] = I.cd; if (id === 'salto' || id === 'investida') g.gain(K.gain);
+    p.act = { id, t: 0, dur: I.time * (p.buffs.pressa ? .8 : 1), fired: false, tx, tz, sx: p.x, sz: p.z, anim: K.anim };
+    if (id === 'salto') { const d = Math.hypot(tx - p.x, tz - p.z), k = Math.min(1, K.range / (d || 1)); let ex = p.x + (tx - p.x) * k, ez = p.z + (tz - p.z) * k; if (!G.isFloor(g.z.map, ex, ez)) { const f = G.nearestFloor(g.z.map, ex, ez, 5); if (f) [ex, ez] = f; else { ex = p.x; ez = p.z; } } Object.assign(p.act, { lock: true, ex, ez, dur: .48 }); p.inv = Math.max(p.inv || 0, .5); G.emit('sfx', 'roll'); }
+    if (id === 'investida' || id === 'sombra') { const d = Math.min(K.range, Math.max(4, Math.hypot(tx - p.x, tz - p.z))); Object.assign(p.act, { lock: true, dx: Math.sin(ang), dz: Math.cos(ang), v: d / .26, dur: .26, hits: new Set() }); p.inv = Math.max(p.inv || 0, id === 'sombra' ? .5 : .3); G.emit('sfx', 'roll'); if (id === 'sombra') { if (g.S.flags.has('prof2')) g.gain(50); if (g.S.flags.has('prof4')) p.buffs.prof4 = 4; } }
+    return true;
+  };
+  const nearest = g.nearest = (x, y, r) => { let b = null, bd = r; for (const m of g.z.mons) if (alive(m)) { const d = Math.hypot(m.x - x, m.z - y) - m.r; if (d < bd && (d < 4 || G.sight(g.z.map, x, y, m.x, m.z))) { bd = d; b = m; } } return b; };
+
+  const player = dt => {
+    const p = g.p, S = g.S, n = g.in, z = g.z, F = S.flags; p.t += dt; p.moving = false; p.inv = Math.max(0, (p.inv || 0) - dt); p.hurtT = Math.max(0, (p.hurtT || 0) - dt); p.still += dt;
+    for (const k in p.cds) if (p.cds[k] > 0) p.cds[k] -= dt; for (const k in p.buffs) if ((p.buffs[k] -= dt) <= 0) delete p.buffs[k]; for (const k in p.elemT) p.elemT[k] -= dt; for (const k in p.comCd) p.comCd[k] -= dt;
+    const M = p.model; if (p.life <= 0) { M.root.rotation.x = Math.max(-1.5, M.root.rotation.x - dt * 5); M.root.position.set(p.x, .15, p.z); return; }
+    g.heal(S.regen * dt, true); if (p.buffs.fr0) g.heal(S.life * .22 * dt, true); if (p.buffs.fr1) g.gain(S.resMax * .4 * dt);
+    if (S.resRegen > 0 || p.still > 4) p.res = G.clamp(p.res + S.resRegen * dt, 0, S.resMax); if (p.still > 3 && p.es < S.es) p.es = Math.min(S.es, p.es + S.es * .25 * dt);
+    let sp = S.move * (p.buffs.pressa ? 1.3 : 1) * (p.chillT > 0 ? .7 : 1); p.chillT = Math.max(0, (p.chillT || 0) - dt); p.chasing = Math.max(0, (p.chasing || 0) - dt);
+    let anim = '', act = -1;
+    if (p.roll) { p.roll.t += dt; G.moveCircle(z.map, p, p.roll.dx * 17 * dt, p.roll.dz * 17 * dt); act = p.roll.t / p.roll.dur; anim = 'roll'; if (act >= 1) p.roll = null; }
+    else {
+      if (p.channel && !n.held.some((v, i) => v && g.hero.bar[i] === p.channel)) p.channel = null;
+      for (const i of [1, 2, 3, 4, 5, 0]) if (n.held[i] && !(p.channel && g.hero.bar[i] === p.channel)) if (tryUse(i, n) && !p.channel) break;
+      if (p.channel) { const I = S.info[p.channel]; anim = 'spin'; act = .5; p.chN -= dt; if (p.chN <= 0) { p.chN += I.time; const c = { ...I, cost: I.cost * I.K.time }; if (!pay(c)) { p.channel = null; note('Falta ' + S.C.res); } else cast(p.channel, p, { x: n.aimX, z: n.aimZ }, { noEcho: true, quiet: Math.random() < .6 }); } if (F.has('vend2')) sp *= 1.4; if (!n.dx && !n.dz) { let tx = n.aimX, tz = n.aimZ; if (n.auto) { const m = nearest(p.x, p.z, 14); if (m) { tx = m.x; tz = m.z; } else tx = p.x, tz = p.z; } const d = Math.hypot(tx - p.x, tz - p.z); if (d > .6) { G.moveCircle(z.map, p, (tx - p.x) / d * sp * .85 * dt, (tz - p.z) / d * sp * .85 * dt); } p.path = []; } }
+      const A = p.act;
+      if (A) {
+        A.t += dt; act = Math.min(1, A.t / A.dur); anim = A.anim;
+        if (A.id === 'salto') { p.x = G.lerp(A.sx, A.ex, act); p.z = G.lerp(A.sz, A.ez, act); }
+        if (A.v) { G.moveCircle(z.map, p, A.dx * A.v * dt, A.dz * A.v * dt); fx.burst(p.x, .8, p.z, A.id === 'sombra' ? 0x8a5ad0 : 0xffa050, 4, { speed: 1, size: .8 }); if (A.id === 'investida') for (const m of z.mons) if (alive(m) && !A.hits.has(m) && D2(m, p) < m.r + 1.6) { A.hits.add(m); g.hit(m, S.info.investida, 1, { push: 8, px: p.x - A.dx, pz: p.z - A.dz, stun: .5 }); } }
+        if (!A.fired && act >= .42 && !A.lock) { A.fired = true; cast(A.id, p, { x: A.tx, z: A.tz }); }
+        if (act >= 1) { p.act = null; if (A.id === 'salto') { const I = S.info.salto; area(p.x, p.z, I.radius, I, 1, { stun: 1.2 }); fx.ring(p.x, p.z, I.radius, 0xffb070); fx.burst(p.x, .3, p.z, 0xc09a70, 46, { speed: 9, up: 8 }); fx.kick(.6); fx.scorch(p.x, p.z, I.radius); G.emit('sfx', 'boom'); if (F.has('mont2')) quake(p.x, p.z, 1); } if (A.id === 'sombra' && F.has('semeco')) cast('leque', p, p, { free: true }); }
+      }
+      if (!A || !A.lock) {
+        if (n.dx || n.dz) { if (!A) { const L = Math.max(1, Math.hypot(n.dx, n.dz)); G.moveCircle(z.map, p, n.dx / L * sp * dt, n.dz / L * sp * dt); p.moving = true; if (!p.channel) p.ang = Math.atan2(n.dx, n.dz); p.path = []; if (p.goal) p.goal = null; } }
+        else if (p.path.length && !A && !p.channel) { const [tx, tz] = p.path[0], d = Math.hypot(tx - p.x, tz - p.z), st = sp * dt; if (d <= st + .06) { p.x = G.isFloor(z.map, tx, tz) ? tx : p.x; p.z = G.isFloor(z.map, tx, tz) ? tz : p.z; p.path.shift(); } else { const ox = p.x, oz = p.z; G.moveCircle(z.map, p, (tx - p.x) / d * st, (tz - p.z) / d * st); p.ang = Math.atan2(tx - p.x, tz - p.z); if (Math.hypot(p.x - ox, p.z - oz) < st * .25) { p.stuck = (p.stuck || 0) + dt; if (p.stuck > .35) { p.path = []; p.stuck = 0; } } else p.stuck = 0; } p.moving = true; }
+        if (p.goal) { const r = p.goal.ref, d = D2(r, p) - (r.r || 0); if (r.gone || r.used) p.goal = null; else if (d < 1.5) { const k = p.goal; p.goal = null; p.path = []; p.ang = Math.atan2(r.x - p.x, r.z - p.z); k.kind === 'pick' ? take(r) : r.use && r.use(r); if (g.p !== p || g.z !== z) return; } else if (!p.path.length) p.goal = null; }
+      }
+    }
+    // objetos sólidos do santuário
+    for (const o of z.objs) if (!o.used && o.kind !== 'urn' && o.kind !== 'chest') { const d = D2(o, p), m = o.r * .8 + p.r; if (d < m && d > .01 && !(p.act && p.act.lock)) { const nx = (p.x - o.x) / d, nz = (p.z - o.z) / d, s = p.moving ? sp * dt * (Math.sin(p.ang) * -nz + Math.cos(p.ang) * nx < 0 ? -1 : 1) : 0; G.moveCircle(z.map, p, nx * (m - d) - nz * s, nz * (m - d) + nx * s); } }
+    M.root.position.set(p.x, 0, p.z); if (anim !== 'spin') { let da = ((p.ang - M.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; M.root.rotation.y += da * Math.min(1, dt * 18); }
+    M.root.visible = !(p.act && p.act.id === 'sombra'); G.animate(M, { t: p.t, moving: p.moving, act, anim, speed: sp / 6.6 }, dt);
+    if (M.mat.emissive) M.mat.emissive.setRGB(p.hurtT * 2, 0, 0);
+    // mapa descoberto e apanhar o que está perto
+    const cx = Math.floor(p.x / G.CELL), cy = Math.floor(p.z / G.CELL); if (cx !== p.cx || cy !== p.cy) { p.cx = cx; p.cy = cy; if (z.kind === 'rift') for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) if (i * i + j * j < 66) { const X = cx + i, Y = cy + j; if (X >= 0 && Y >= 0 && X < G.GRID && Y < G.GRID) z.seen[Y * G.GRID + X] = 1; } G.flow(z.map, cx, cy, 26, z.flow); G.emit('cell'); }
+    const auto = [9, 3, 2, 0][G.opt.autoItens]; for (const d of z.drops) if (!d.gone && d.t > .35) { const k = D2(d, p); if (d.kind !== 'item' ? k < 3.2 && (d.kind === 'gold' || d.kind === 'shard' || G.opt.autoOrbes) : k < 2.2 && G.RARITY[d.it.rarity].order >= auto && g.shown(d) && g.hero.bag.includes(null)) take(d); }
+  };
+
+  // ------------------------------------------------------------ inimigos: pensar
+  const foeShot = (m, ang, o = {}) => shoot({ x: m.x + Math.sin(ang) * (m.r + .2), z: m.z + Math.cos(ang) * (m.r + .2), ang, speed: 11, range: 18, foe: m, dmg: m.dmg, el: 'fogo', kind: 'bola', color: 0xff6a2a, ...o });
+  const steer = (m, tx, tz, sp, dt) => { let dx = tx - m.x, dz = tz - m.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; m.ang = Math.atan2(dx, dz); m.moving = true; G.moveCircle(g.z.map, m, dx * sp * dt, dz * sp * dt); };
+  const follow = (m, sp, dt) => {
+    const z = g.z, p = g.p; if ((m.losT = (m.losT || 0) - dt) <= 0) { m.losT = .25 + Math.random() * .15; m.los = G.sight(z.map, m.x, m.z, p.x, p.z); m.free = m.los && G.wide(z.map, m.x, m.z, p.x, p.z, Math.min(m.r, .8)); }
+    if (m.free) return steer(m, p.x, p.z, sp, dt); const N = G.GRID, c = Math.floor(m.z / G.CELL) * N + Math.floor(m.x / G.CELL), f = z.flow; if (f[c] < 0) return; let b = c;
+    for (const o of [1, -1, N, -N]) if (f[c + o] >= 0 && f[c + o] < f[b]) b = c + o; steer(m, (b % N + .5) * G.CELL, (Math.floor(b / N) + .5) * G.CELL, sp, dt);
+  };
+  const strike = (m, f, dur, anim = 'swing', at = .5) => { m.atk = { t: 0, dur, f, anim, at }; };
+  const beam = (x, y, len, dmg, dur) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, len).translate(0, .8, len / 2), new THREE.MeshBasicMaterial({ color: 0xc04aff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending })); mesh.position.set(x, 0, y); scene.add(mesh); ground({ kind: 'beam', x, z: y, r: len, dur, tick: .2, dmg, mesh, foe: true, a: G.rand(0, 6) }); };
+  const monsters = dt => {
+    const z = g.z, p = g.p, dead = p.life <= 0, list = z.mons; let vis = 0;
+    for (const m of list) {
+      const d = D2(m, p), R = m.model.root; if (m.dead) { m.dt += dt; if (m.dt < .5) { R.rotation.x = -Math.min(1.5, m.dt * 5); } else R.position.y -= dt * 1.4; if (m.dt > 1.6) { m.gone = true; R.removeFromParent(); G.disposeModel(m.model); } continue; }
+      R.visible = d < 30; if (d > 42 && !m.boss) continue; m.t += dt; m.moving = false;
+      if (m.flash > 0) { m.flash -= dt; m.model.mat.emissive.setScalar(m.flash > 0 ? .55 : 0); if (m.flash <= 0) m.tint = null; }
+      const st = m.st; for (const k of ['chill', 'freeze', 'stun', 'shock']) if (st[k] && (st[k] -= dt) <= 0) delete st[k];
+      if (st.burn) { st.burn.t -= dt; m.bt = (m.bt || 0) - dt; if (m.bt <= 0) { m.bt = .5; const q = st.burn.d * .5; m.hp -= q; G.emit('dmg', q); fx.burst(m.x, 1.4, m.z, 0xff7a2a, 3, { up: 4, speed: 1.5 }); if (m.hp <= 0) { die(m, g.S.info[g.hero.bar[0]] || Object.values(g.S.info)[0]); continue; } } if (st.burn.t <= 0) delete st.burn; }
+      const tint = st.freeze ? 1 : st.chill ? 2 : 0; if (m.flash <= 0 || !m.flash) if (m.tint !== tint) { m.tint = tint; m.model.mat.emissive.setHex([0, 0x2a6a9a, 0x10304a][tint]); }
+      if (m.kx || m.kz) { G.moveCircle(z.map, m, m.kx * dt * 2, m.kz * dt * 2); m.kx *= Math.exp(-dt * 9); m.kz *= Math.exp(-dt * 9); if (Math.abs(m.kx) + Math.abs(m.kz) < .1) m.kx = m.kz = 0; }
+      let act = -1, anim = '';
+      if (!m.awake) { if (d < 13 && !dead && (d < 6 || G.sight(z.map, m.x, m.z, p.x, p.z))) wake(m); }
+      else if (!st.freeze && !st.stun && !dead) {
+        const sl = st.chill ? .65 : 1, sp = m.speed * sl; m.cd -= dt * sl;
+        if (m.boss) bossThink(m, d, sp, dt); else {
+          if (m.affixes.length) eliteThink(m, d, dt);
+          if (m.atk) { /* a meio de um golpe */ } else if (d < m.K.range + p.r + m.r * .4 && (!m.K.ranged || m.los !== false)) {
+            m.ang = Math.atan2(p.x - m.x, p.z - m.z);
+            if (m.K.ranged && m.los === undefined) m.los = G.sight(z.map, m.x, m.z, p.x, p.z); m.losT = (m.losT || 0) - dt; if (m.losT <= 0) { m.losT = .3; m.los = G.sight(z.map, m.x, m.z, p.x, p.z); }
+            if (m.cd <= 0) {
+              m.cd = m.K.atk * G.rand(.9, 1.2);
+              if (m.K.boom) { m.boom = true; fx.warn(m.x, m.z, 3.2, .8); strike(m, () => { m.hp = 0; fx.sphere(m.x, .8, m.z, 3.2, 0x9adf3a, .4); fx.burst(m.x, 1, m.z, 0x9adf3a, 40, { up: 7 }); fx.kick(.3); if (D2(m, p) < 3.2 + p.r) hurt(m.dmg * 1.3, 'fogo'); die(m, null); }, .8, 'shout', 1); }
+              else if (m.K.ranged) strike(m, () => foeShot(m, m.ang, m.K.ranged === 'fis' ? { el: 'fis', kind: 'osso', color: 0xe0d8c0, speed: 15 } : {}), .6, m.K.ranged === 'fis' ? 'shoot' : 'cast');
+              else if (m.K.slam) { const a = m.ang, sx = m.x + Math.sin(a) * 2, sz = m.z + Math.cos(a) * 2; fx.warn(sx, sz, 2.4, .75); strike(m, () => { fx.ring(sx, sz, 2.4, 0xc09a70); fx.burst(sx, .3, sz, 0xc09a70, 18, { up: 6 }); fx.kick(.2); if (Math.hypot(p.x - sx, p.z - sz) < 2.4 + p.r) hurt(m.dmg, 'fis', m); }, .9, 'slam', .83); }
+              else strike(m, () => { if (D2(m, p) < m.K.range + m.r + p.r + .5) { hurt(m.dmg, m.K.elem || 'fis', m); if (m.affixes.includes('vampiro')) m.hp = Math.min(m.max, m.hp + m.max * .06); if (m.affixes.includes('gelado')) p.chillT = 1.5; } }, .55 * (m.affixes.includes('veloz') ? .7 : 1));
+            }
+          } else if (m.K.ranged && m.los && d < m.K.range + 1) m.ang = Math.atan2(p.x - m.x, p.z - m.z); else follow(m, sp, dt);
+        }
+        if (m.atk) { const A = m.atk; A.t += dt * sl; act = A.t / A.dur; anim = A.anim; if (!A.done && act >= A.at) { A.done = true; A.f && A.f(); } if (A.t >= A.dur) m.atk = null; if (m.dead) continue; }
+        // empurrar-se uns aos outros, senão ficam todos no mesmo sítio
+        for (let k = 0; k < 6; k++) { const o = list[Math.random() * list.length | 0]; push(m, o); } if (m.pack && m.pal) push(m, m.pal); if (d < m.r + p.r && !(p.act && p.act.lock) && !p.roll) { const q = (m.r + p.r - d) * .5; if (d > .01 && !m.boss) G.moveCircle(z.map, m, (m.x - p.x) / d * q, (m.z - p.z) / d * q); }
+      }
+      R.position.x = m.x; R.position.z = m.z; const da = ((m.ang - R.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; R.rotation.y += da * Math.min(1, dt * 10);
+      if (R.visible) { vis++; if (!st.freeze) G.animate(m.model, { t: m.t, moving: m.moving, act, anim, speed: m.speed / 4 }, dt); }
+    }
+    if (list.some(m => m.gone)) z.mons = list.filter(m => !m.gone);
+  };
+  const push = (m, o) => { if (!o || o === m || o.dead) return; const dx = m.x - o.x, dz = m.z - o.z, q = m.r + o.r, d2 = dx * dx + dz * dz; if (d2 < q * q && d2 > 1e-4) { const d = Math.sqrt(d2), k = (q - d) * .4; if (!m.boss) G.moveCircle(g.z.map, m, dx / d * k, dz / d * k); if (!o.boss) G.moveCircle(g.z.map, o, -dx / d * k, -dz / d * k); m.pal = o; } };
+  const eliteThink = (m, d, dt) => {
+    const p = g.p, a = m.affixes; if (a.includes('fundido')) { m.lava = (m.lava || 0) - dt; if (m.lava <= 0 && m.moving !== undefined) { m.lava = .55; ground({ foe: true, x: m.x, z: m.z, r: 1.1, dur: 3, tick: .4, dmg: m.dmg * .28, el: 'fogo', color: 0xff5a1a }); } }
+    if ((m.spec -= dt) > 0 || d > 15) return; const o = a.filter(x => ['gelado', 'eletrico', 'vortice', 'arcano'].includes(x)); m.spec = G.rand(3.5, 5.5); if (!o.length) return;
+    switch (G.pick(o)) {
+      case 'gelado': for (let i = 0; i < 3; i++) { const x = p.x + G.rand(-4, 4), y = p.z + G.rand(-4, 4); fx.warn(x, y, 2.1, 1.5, 0x4ab8ff); later(1.5, () => { fx.sphere(x, .6, y, 2.1, 0x9fe0ff); fx.burst(x, .6, y, 0xbfeaff, 22); G.emit('sfx', 'cast_gelo'); if (Math.hypot(p.x - x, p.z - y) < 2.1 + p.r) { hurt(m.dmg * 1.2, 'gelo'); p.chillT = 2; } }); } break;
+      case 'eletrico': for (let i = 0; i < 7; i++) foeShot(m, i * .9 + G.rand(0, .3), { speed: 6.5, el: 'raio', color: 0xb8a0ff, size: .7, range: 13, dmg: m.dmg * .7 }); break;
+      case 'vortice': if (d > 3) { fx.ring(m.x, m.z, 9, 0x9a5aff, .5); const s = d - 2.4, a0 = Math.atan2(m.x - p.x, m.z - p.z); fx.add(new THREE.Object3D(), .3, (q, e) => { if (!p.inv && p.life > 0) G.moveCircle(g.z.map, p, Math.sin(a0) * Math.min(s, 8) * e / .3, Math.cos(a0) * Math.min(s, 8) * e / .3); }); p.path = []; } break;
+      case 'arcano': beam(G.lerp(m.x, p.x, .5), G.lerp(m.z, p.z, .5), 7, m.dmg * .5, 5); break;
+    }
+  };
+  const bossThink = (m, d, sp, dt) => {
+    const p = g.p, z = g.z, rage = m.hp < m.max * .4; m.spec -= dt * (rage ? 1.5 : 1);
+    if (m.dash) { m.dash.t -= dt; G.moveCircle(z.map, m, m.dash.x * 26 * dt, m.dash.z * 26 * dt); fx.burst(m.x, .5, m.z, 0xff6a2a, 4, { speed: 3 }); if (!m.dash.hit && D2(m, p) < m.r + p.r + .4) { m.dash.hit = true; hurt(m.dmg * 1.5, 'fis', m); } if (m.dash.t <= 0) m.dash = null; return; }
+    if (m.atk) return;
+    if (m.spec <= 0) {
+      m.spec = G.rand(2.6, 3.8); let mv = G.pick(m.K.moves); if (mv === 'adds' && z.mons.filter(o => o.sum && alive(o)).length > 5) mv = m.K.moves[0]; const el = m.K.id === 'rei' ? 'gelo' : 'fogo', col = m.K.id === 'rei' ? 0x7fd0ff : 0xff7a2a;
+      if (mv === 'slam') { const x = p.x, y = p.z; m.ang = Math.atan2(x - m.x, y - m.z); fx.warn(x, y, 4.2, 1.05); const far = d > 5, sx = m.x, sz = m.z; strike(m, () => { if (far) { const f = G.nearestFloor(z.map, x - Math.sin(m.ang) * 2, y - Math.cos(m.ang) * 2); if (f) { m.x = f[0]; m.z = f[1]; } } fx.ring(x, y, 4.2, col); fx.burst(x, .4, y, col, 60, { speed: 10, up: 9 }); fx.kick(.8); fx.scorch(x, y, 4); G.emit('sfx', 'boom'); if (Math.hypot(p.x - x, p.z - y) < 4.2 + p.r) hurt(m.dmg * 2.2, 'fis', m); }, 1.25, 'slam', .84); }
+      else if (mv === 'charge') { const a = m.ang = Math.atan2(p.x - m.x, p.z - m.z); fx.warnLine(m.x, m.z, a, 14, 2.6, .85); strike(m, () => { m.dash = { t: .52, x: Math.sin(a), z: Math.cos(a) }; }, .87, 'shout', .97); }
+      else if (mv === 'adds') { strike(m, () => { for (let i = 0; i < 4; i++) { const s = g.spawn(G.pick(['carnical', 'esqueleto']), m.x + G.rand(-4, 4), m.z + G.rand(-4, 4), { awake: true }); s.sum = true; s.weight = 0; fx.burst(s.x, .5, s.z, 0xff7a2a, 16); } }, .8, 'shout'); }
+      else if (mv === 'nova') { strike(m, () => { for (let w = 0; w < (rage ? 3 : 2); w++) later(w * .45, () => { if (!alive(m)) return; for (let i = 0; i < 16; i++) foeShot(m, i * .3927 + w * .196, { el, color: col, speed: 8, size: 1.2, dmg: m.dmg * .8 }); fx.ring(m.x, m.z, 3, col); G.emit('sfx', 'cast_' + el); }); }, .9, 'shout', .6); }
+      else if (mv === 'meteors') { strike(m, () => { for (let i = 0; i < (rage ? 10 : 7); i++) { const x = p.x + (i ? G.rand(-7, 7) : 0), y = p.z + (i ? G.rand(-7, 7) : 0), t = 1.1 + i * .16; fx.warn(x, y, 2.5, t); meteor(x, y, 2.5, null, 1, t, m.dmg * 1.4); } }, .8, 'shout', .4); }
+      else if (mv === 'beam') { strike(m, () => { for (let i = 0; i < (rage ? 3 : 2); i++) beam(m.x + G.rand(-5, 5), m.z + G.rand(-5, 5), 9, m.dmg * .6, 6); }, .7, 'cast'); }
+      return;
+    }
+    if (d < 2.6 + m.r) { m.ang = Math.atan2(p.x - m.x, p.z - m.z); if (m.cd <= 0) { m.cd = 1.5; const a = m.ang; strike(m, () => { fx.slash(m.x, m.z, a, 4.4, 2.2, 0xff8a5a, 1.4); const q = Math.abs(((Math.atan2(p.x - m.x, p.z - m.z) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (D2(m, p) < 4.6 && q < 1.2) hurt(m.dmg, 'fis', m); }, .85, 'swing', .5); } } else follow(m, sp * (rage ? 1.3 : 1), dt);
+  };
+
+  // ------------------------------------------------------------ projéteis e zonas
+  const blast = (q, x, y) => { fx.sphere(x, .9, y, q.boom, q.color, .3); fx.burst(x, .8, y, q.color, 14, { speed: 7, up: 5, size: .6 }); if (q.boom > 2) { fx.light(x, 2, y, q.color, 90); fx.scorch(x, y, q.boom * .7); G.emit('sfx', 'boom'); } area(x, y, q.boom, q.I, q.mul * (q.boomMul || 1), { quiet: true }); };
+  const projectiles = dt => {
+    const z = g.z, p = g.p; for (const q of z.projs) {
+      q.t += dt; q.x += q.vx * dt; q.z += q.vz * dt; if (q.back && q.t > q.life * .55 && !q.turned) { q.turned = true; q.hitSet.clear(); } if (q.turned) { const a = Math.atan2(p.x - q.x, p.z - q.z); q.vx = Math.sin(a) * q.speed; q.vz = Math.cos(a) * q.speed; q.mesh.rotation.y = a; if (D2(q, p) < 1) q.t = 1e9; else q.t = Math.min(q.t, q.life * .9); }
+      q.mesh.position.set(q.x, q.y, q.z); if (q.spin) q.mesh.rotation.y += dt * 9; if (q.trail && q.kind !== 'flecha' && q.kind !== 'osso' && Math.random() < dt * 40) fx.burst(q.x, q.y, q.z, q.color, 1, { speed: .6, up: .6, g: 0, size: .7, time: .35, spread: .1 }); if (q.glow && Math.random() < dt * 60) fx.burst(q.x, q.y, q.z, q.color, 2, { speed: .5, up: .5, g: 0, size: .6, time: .3 });
+      if (q.crack && Math.random() < dt * 30) { fx.burst(q.x, .2, q.z, 0xc09a70, 4, { up: 5, speed: 3 }); }
+      let end = q.t > q.life, wall = !G.isFloor(z.map, q.x, q.z);
+      if (q.foe) { if (Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.r && p.life > 0) { if (!(p.inv > 0)) { hurt(q.dmg, q.el, q.foe.dead ? null : null); fx.burst(q.x, 1, q.z, q.color, 8); end = true; } } }
+      else if (q.orb) { q.on = (q.on || 0) - dt; if (q.on <= 0) { q.on = .13; const a = q.t * 7; for (const s of [0, 3.14]) shoot({ x: q.x, z: q.z, ang: a + s, speed: 17, range: 6, I: q.I, mul: q.mul, color: 0xbfeaff, size: .55, r: .4, chill: true, trail: false }); } if (end || wall) { fx.ring(q.x, q.z, q.orb, q.color); fx.burst(q.x, 1, q.z, 0xcfefff, 34, { speed: 9 }); area(q.x, q.z, q.orb, q.I, q.mul * 2.5, { chill: true }); G.emit('sfx', 'cast_gelo'); } }
+      else if (!q.dud) {
+        for (const m of z.mons) if (alive(m) && !q.hitSet.has(m) && Math.hypot(m.x - q.x, m.z - q.z) < m.r + q.r) {
+          q.hitSet.add(m); if (q.gain) { g.gain(q.gain); q.gain = 0; } if (q.boom) { blast(q, q.x, q.z); if (q.boomMul) g.hit(m, q.I, q.mul); } else g.hit(m, q.I, q.mul, { px: q.x - q.vx, pz: q.z - q.vz, push: q.crack ? 4 : 0, chill: q.chill });
+          if (q.chain > 0) { const nx = z.mons.filter(o => alive(o) && !q.hitSet.has(o) && D2(o, q) < 9).sort((a, b) => D2(a, q) - D2(b, q))[0]; if (nx) { q.chain--; const a = Math.atan2(nx.x - q.x, nx.z - q.z); q.vx = Math.sin(a) * q.speed; q.vz = Math.cos(a) * q.speed; q.mesh.rotation.y = a; q.t = Math.min(q.t, q.life * .5); break; } }
+          if (q.pierce-- <= 0) { end = true; break; }
+        }
+        if (!end && !q.kind?.startsWith('f') && !q.crack) { /* bolas não partem urnas até rebentarem */ } else breakUrns(q.x, q.z, .3); if (wall && q.boom && !end) blast(q, q.x, q.z);
+      }
+      if (end || wall) { q.gone = true; q.mesh.removeFromParent(); }
+    }
+    if (z.projs.some(q => q.gone)) z.projs = z.projs.filter(q => !q.gone);
+  };
+  const areas = dt => {
+    const z = g.z, p = g.p; for (const a of z.areas) {
+      a.t += dt; a.nt -= dt; if (a.t >= a.dur) { a.gone = true; if (a.mesh) { a.mesh.removeFromParent(); a.mesh.geometry.dispose(); } if (a.vis) fx.kill(a.vis); if (a.kind === 'sentinela') p.sentries = p.sentries.filter(s => s !== a); continue; }
+      if (a.kind === 'beam') { a.a += dt * .85; a.mesh.rotation.y = a.a; }
+      if (a.follow) { const m = nearest(a.x, a.z, 12); if (m) { const d = Math.hypot(m.x - a.x, m.z - a.z); if (d > .3) { a.x += (m.x - a.x) / d * 5 * dt; a.z += (m.z - a.z) / d * 5 * dt; if (a.vis) a.vis.o.position.set(a.x, .07, a.z); } } }
+      if (a.kind === 'chuva' && Math.random() < dt * 40) { const r = Math.sqrt(Math.random()) * a.r, t = Math.random() * 6.28, m = projMesh('flecha', 0xbfe6ff), x = a.x + Math.cos(t) * r, y = a.z + Math.sin(t) * r; m.rotation.x = Math.PI / 2; fx.add(m, .22, q => m.position.set(x, 9 * (1 - q), y)); }
+      if (a.kind === 'quake' && Math.random() < dt * 26) { const r = Math.sqrt(Math.random()) * a.r, t = Math.random() * 6.28; fx.burst(a.x + Math.cos(t) * r, .2, a.z + Math.sin(t) * r, 0xff6a1f, 5, { up: 8, speed: 1, size: .7 }); }
+      if (a.nt > 0) continue; a.nt += a.tick;
+      if (a.kind === 'beam') { if (p.life > 0) { const dx = p.x - a.x, dz = p.z - a.z, al = dx * Math.sin(a.a) + dz * Math.cos(a.a), si = Math.abs(dx * Math.cos(a.a) - dz * Math.sin(a.a)); if (al > 0 && al < a.r && si < .65) hurt(a.dmg, 'raio', null, true); } }
+      else if (a.foe) { if (Math.hypot(p.x - a.x, p.z - a.z) < a.r + .1) hurt(a.dmg, a.el, null, true); }
+      else if (a.kind === 'sentinela' || a.kind === 'hidra') { const m = nearest(a.x, a.z, 15); if (m) { const an = Math.atan2(m.x - a.x, m.z - a.z); a.mesh.rotation.y = an; fan((a.kind === 'hidra' ? 1 : 1) + a.I.projs, .14, k => shoot({ x: a.x, z: a.z, y: 1.2, ang: an + k, speed: a.I.K.speed, range: 16, I: a.I, mul: a.mul, pierce: a.I.pierce, chain: a.I.chain, kind: a.kind === 'hidra' ? 'bola' : 'flecha', color: a.kind === 'hidra' ? 0xff7a2a : 0xd8f0b0, size: a.kind === 'hidra' ? .9 : 1 })); } else a.nt = .15; }
+      else if (a.kind === 'trap') { if (a.t > a.arm && z.mons.some(m => alive(m) && Math.hypot(m.x - a.x, m.z - a.z) < 1.4 + m.r)) { a.t = 1e9; fx.sphere(a.x, .7, a.z, a.r, 0xff7a2a, .35); fx.ring(a.x, a.z, a.r, 0xffb04a); fx.burst(a.x, .5, a.z, 0xff7a2a, 36, { speed: 9, up: 8 }); fx.kick(.3); G.emit('sfx', 'boom'); area(a.x, a.z, a.r, a.I, a.mul); } }
+      else if (a.I) area(a.x, a.z, a.r, a.I, a.mul, { quiet: true, chill: a.kind === 'chuva' });
+    }
+    if (z.areas.some(a => a.gone)) z.areas = z.areas.filter(a => !a.gone);
+  };
+
+  g.update = dt => {
+    if (!g.p || !g.z) return; g.time += dt; const z = g.z; if (z.kind === 'rift' && !z.done && g.p.life > 0) z.t += dt; g.hero.played += dt;
+    const tm = timers; timers = []; for (const t of tm) if ((t.t -= dt) <= 0) { if (t.z === g.z) t.f(); } else timers.push(t);
+    player(dt); if (!g.z || g.z !== z) return; if (z.mons.length) monsters(dt); projectiles(dt); areas(dt);
+    for (const d of z.drops) { d.t += dt; if (d.t < .4) d.mesh.position.y = Math.sin(d.t / .4 * Math.PI) * 1.6; else { d.mesh.position.y = d.kind === 'orb' || d.kind === 'gem' || d.kind === 'shard' ? .15 + Math.sin(d.t * 3) * .1 : 0; if (d.kind !== 'gold' && d.kind !== 'item') d.mesh.rotation.y += dt * 2; } } if (z.drops.some(d => d.gone)) z.drops = z.drops.filter(d => !d.gone);
+    for (const o of z.objs) { if (o.swirl) { o.swirl.rotation.z += dt * 1.5; o.swirl.material.opacity = .45 + Math.sin(g.time * 3) * .15; if (Math.random() < dt * 16) fx.burst(o.x + G.rand(-1, 1), G.rand(.5, 2.6), o.z, o.color, 1, { speed: .6, up: 1.5, g: 1, size: .5, time: .9 }); } if (o.kind === 'shrine' && !o.used && Math.random() < dt * 8) fx.burst(o.x, 1.8, o.z, o.color, 1, { up: 2, g: 1, speed: .5 }); if (o.kind === 'altar') o.mesh.rotation.y += dt * .4; }
+    if (z.flick) z.flick(g.time);
+    if (z.fire && Math.random() < dt * 50) fx.burst(z.fire[0], .5, z.fire[1], G.pick([0xff7a2a, 0xffb04a]), 1, { up: 3, speed: .5, g: 1.5, size: 1.2, time: .8, spread: .4 });
+    fx.update(dt); for (const t of g.texts) t.t += dt; g.texts = g.texts.filter(t => t.t < t.life);
+  };
+})();
