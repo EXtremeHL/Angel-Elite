@@ -70,6 +70,7 @@
         case 'roll': roll = p * Math.PI * 2; set('espinha', .65); set('peito', .45); set('cabeca', .55); for (const [q, z] of [['L', 1], ['R', -1]]) { set('coxa' + q, -1.95); set('canela' + q, 2.05); set('braco' + q, -1.1, 0, .15 * z); set('ante' + q, -1.5); } hop = -.5 + Math.sin(p * Math.PI) * .18; wr = 1; wl = .2; capa = -.05; break;
       }
     }
+    if (D.pose) { for (const n in T) set(n, 0, 0, 0); hop = D.pose(set, { t, k: mv, f, p, anim: o.anim, u: p < 0 ? 0 : ez(p / .4), h: p < 0 ? 0 : ez((p - .38) * 5), e: p < 0 ? 0 : ez((p - .68) / .32) }) || 0; wr = wl = 0; }
     // ---- as armas têm uma inclinação pretendida no mundo; o pulso compensa o resto do braço
     const sum = q => T.anca[0] + T.espinha[0] + T.peito[0] + T['braco' + q][0] + T['ante' + q][0]; set('armaR', wr - sum('R'), wry, 0); set('armaL', wl - sum('L'), 0, 0); if (F || D.staff) T.armaR[2] = -T.bracoR[2] * .9; if (A) T.armaL[2] = -T.bracoL[2] * .8;
     // ---- capa e cabelo ficam para trás: do andar e das voltas

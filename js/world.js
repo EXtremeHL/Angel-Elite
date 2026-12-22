@@ -52,7 +52,11 @@
     return f;
   };
   G.isFloor = (m, x, z) => { const cx = Math.floor(x / C), cy = Math.floor(z / C); return cx >= 0 && cy >= 0 && cx < N && cy < N && m.cells[cy * N + cx] === 1; };
-  G.sight = (m, x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .3); for (let i = 1; i < n; i++) if (!G.isFloor(m, G.lerp(x0, x1, i / n), G.lerp(z0, z1, i / n))) return false; return true; };
+  // linha de vista exata: percorre todas as casas que a linha toca, senão escapam as lascas de canto onde os tiros batem
+  G.sight = (m, x0, z0, x1, z1) => {
+    let cx = Math.floor(x0 / C), cy = Math.floor(z0 / C); const ex = Math.floor(x1 / C), ey = Math.floor(z1 / C), dx = x1 - x0, dz = z1 - z0, sx = Math.sign(dx), sz = Math.sign(dz), ax = dx ? C / Math.abs(dx) : 1e9, az = dz ? C / Math.abs(dz) : 1e9; let tx = dx ? ((dx > 0 ? cx + 1 : cx) * C - x0) / dx : 1e9, tz = dz ? ((dz > 0 ? cy + 1 : cy) * C - z0) / dz : 1e9;
+    for (let n = Math.abs(ex - cx) + Math.abs(ey - cy); n > 0; n--) { if (tx < tz) { cx += sx; tx += ax; } else { cy += sz; tz += az; } if (cx < 0 || cy < 0 || cx >= N || cy >= N || m.cells[cy * N + cx] !== 1) return cx === ex && cy === ey; } return true;
+  };
   // círculo contra a grelha, um eixo de cada vez: dá o deslizar nas paredes
   G.moveCircle = (m, e, dx, dz) => {
     const ok = (x, z) => { const r = Math.min(e.r, .8); return G.isFloor(m, x - r, z - r) && G.isFloor(m, x + r, z - r) && G.isFloor(m, x - r, z + r) && G.isFloor(m, x + r, z + r); };

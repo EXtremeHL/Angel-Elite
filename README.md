@@ -41,6 +41,19 @@ Sem apontar, as habilidades vão para o inimigo mais próximo. Os botões, a zon
 - **Vestir:** o inventário mostra quanto ganhas com as peças que tens e com o conjunto completo. Um botão veste-as todas e põe as habilidades na barra. No Santuário conta também com o baú.
 - **Guardiões:** têm três fases, a 100%, 65% e 30% da Vida, e cada uma junta golpes novos. A barra amarela enche com o dano que causas, mais depressa enquanto preparam um golpe. Cheia, atordoa-os e sofrem 50% mais dano.
 
+## Inimigos e dificuldade
+
+Cada tema tem dois inimigos só seus e um guardião próprio. O cartão da rota diz quem te espera no fim.
+
+| Tema | Só aqui | Guardião |
+| --- | --- | --- |
+| Cripta Afundada | Coveiro (levanta esqueletos), Morcego de Cova | Matriarca de Cinza |
+| Forja Morta | Diabrete, Golem de Escória (parte-se em dois) | Oriel, o Carrasco |
+| Catedral de Gelo | Lobo da Geada, Guarda Gelado (o escudo só protege a frente) | O Rei Sem Inverno |
+| Bosque Apodrecido | Javali Podre (atordoa-se contra as paredes), Raizeiro (as raízes prendem; rolar solta) | Cernos, Senhor da Galhada |
+
+Os inimigos sobem três níveis por escalão até ao 27 e um a partir daí. Acabar uma fenda depressa salta escalões, desde que o teu nível acompanhe. As curvas são `monsterLevel`, `monsterLife`, `monsterDamage` e `bossLife`, em `data.js`; quem aparece em cada tema está em `THEMES`.
+
 ## Código
 
 São scripts normais, carregados por ordem em `index.html`, que partilham o objeto `G`.
@@ -52,6 +65,8 @@ São scripts normais, carregados por ordem em `index.html`, que partilham o obje
 | `js/game.js` | Combate, inimigos, guardiões, fendas e saque |
 | `js/world.js`, `js/fx.js` | Mapas e efeitos, tudo gerado por código |
 | `js/sculpt.js` | Escultor: formas suaves, esqueleto, e o material que faz de metal, couro, tecido, pele ou osso |
+| `js/feras.js` | Os oito inimigos próprios de cada tema e o guardião do Bosque |
+| `js/objetos.js` | O que cai no chão (uma forma por lugar do corpo), projéteis, sentinelas, armadilhas, hidra e meteoro |
 | `js/heroes.js`, `js/monsters.js` | As formas dos heróis (com o equipamento vestido), da mercadora, dos inimigos e dos guardiões |
 | `js/surface.js` | Chão, muros, manchas, chamas e remoinho do portal: texturas com relevo feitas por código |
 | `js/props.js` | Pilares, mobília, decoração de cada tema, arcas, altares, portal e banca |

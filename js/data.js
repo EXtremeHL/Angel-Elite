@@ -31,10 +31,11 @@ G.fmt = n => {
 // ---------------------------------------------------------------- escala
 G.MAX_LEVEL = 60;
 G.power = l => (1 + 0.12 * l) * Math.pow(1.045, l);          // poder de base por nível
-G.monsterLevel = tier => 1 + (tier - 1) * 3;
+// Três níveis por escalão até ao 27; daí para a frente o herói já não sobe de nível e cada escalão só junta um.
+G.monsterLevel = tier => tier < 28 ? 1 + (tier - 1) * 3 : tier + 52;
 // A Vida cresce mais depressa que as armas: o que falta tem de vir da build.
 G.monsterLife = l => 22 * G.power(l) * Math.pow(1.1, l) * (1 + Math.min(l - 1, 25) * .15);
-G.monsterDamage = l => 4.6 * G.power(l) * (1 + Math.min(l - 1, 40) * .024);
+G.monsterDamage = l => 4.6 * G.power(l) * (1 + Math.min(l - 1, 40) * .02);
 G.MAX_ILVL = 80;                                             // a partir daqui só a build te leva mais fundo
 G.xpFor = l => Math.round(60 * Math.pow(l, 1.55) * Math.pow(1.07, l));
 G.monsterXp = l => 6.5 * Math.pow(l, 0.95) * Math.pow(1.05, l);
@@ -58,7 +59,7 @@ G.CLASSES = {
   },
   cacadora: {
     name: 'Caçadora', attr: 'dex', attrName: 'Destreza', res: 'Concentração', resColor: '#6fa32c', maxRes: 100, resRegen: 5,
-    life: 88, desc: 'Arco, armadilhas e sentinelas. Mata de longe e já não está lá quando eles chegam.',
+    life: 100, desc: 'Arco, armadilhas e sentinelas. Mata de longe e já não está lá quando eles chegam.',
     tint: 0x3f5f3a, defense: 'evasion', weapon: 'Arco', off: 'Aljava',
     start: ['tiro', 'multitiro', null, null, null, null]
   }
@@ -220,13 +221,13 @@ G.SETS = {
   vendaval: { name: 'Herança do Vendaval', cls: 'guerreiro', skills: ['redemoinho'], pieces: { elmo: 'Olhar do Vendaval', ombros: 'Asas do Vendaval', peito: 'Peito do Vendaval', luvas: 'Garras do Vendaval', calcas: 'Passada do Vendaval', botas: 'Rasto do Vendaval' },
     bonus: [
       { n: 2, text: 'Redemoinho causa 60% mais dano, custa metade e andas 40% mais depressa enquanto giras.', flag: 'vend2', more: { redemoinho: 60 }, costPct: { redemoinho: -50 } },
-      { n: 4, text: 'Redemoinho causa 100% mais dano. Sofres 50% menos dano enquanto giras.', flag: 'vend4', more: { redemoinho: 100 } },
-      { n: 6, text: 'Redemoinho causa 120% mais dano e larga tornados.', flag: 'vend6', more: { redemoinho: 120 } }] },
+      { n: 4, text: 'Redemoinho causa 100% mais dano. Sofres 60% menos dano enquanto giras.', flag: 'vend4', more: { redemoinho: 100 } },
+      { n: 6, text: 'Redemoinho causa 180% mais dano e larga tornados.', flag: 'vend6', more: { redemoinho: 180 } }] },
   montanha: { name: 'Ira da Montanha', cls: 'guerreiro', skills: ['salto', 'terramoto'], pieces: { elmo: 'Cume da Montanha', ombros: 'Peso da Montanha', peito: 'Coração da Montanha', luvas: 'Mãos da Montanha', calcas: 'Raízes da Montanha', botas: 'Base da Montanha' },
     bonus: [
       { n: 2, text: 'Salto e Terramoto causam 60% mais dano. O Salto abre um Terramoto onde cais.', flag: 'mont2', more: { salto: 60, terramoto: 60 } },
       { n: 4, text: 'Salto e Terramoto causam 100% mais dano e recarregam em metade do tempo. Sofres 40% menos dano perto de um Terramoto.', flag: 'mont4', more: { salto: 100, terramoto: 100 }, cdr: { salto: 50, terramoto: 50 } },
-      { n: 6, text: 'Salto e Terramoto causam 135% mais dano.', flag: 'mont6', more: { salto: 135, terramoto: 135 } }] },
+      { n: 6, text: 'Salto e Terramoto causam 220% mais dano.', flag: 'mont6', more: { salto: 220, terramoto: 220 } }] },
   cometa: { name: 'Regalia do Cometa', cls: 'feiticeira', skills: ['meteoro'], pieces: { elmo: 'Diadema do Cometa', ombros: 'Cauda do Cometa', peito: 'Manto do Cometa', luvas: 'Toque do Cometa', calcas: 'Órbita do Cometa', botas: 'Queda do Cometa' },
     bonus: [
       { n: 2, text: 'Meteoro causa 60% mais dano. Acertar com Fogo, Gelo ou Raio chama um Meteoro grátis, uma vez a cada 3 segundos por elemento.', flag: 'com2', more: { meteoro: 60 } },
@@ -236,7 +237,7 @@ G.SETS = {
     bonus: [
       { n: 2, text: 'Orbe Gélido e Nova Glacial causam 60% mais dano. Cada acerto do Orbe adianta a Nova em 0,3 segundos.', flag: 'inv2', more: { orbe: 60, nova: 60 } },
       { n: 4, text: 'Orbe Gélido e Nova Glacial causam 100% mais dano. Sofres 50% menos dano durante 5 segundos depois de uma Nova.', flag: 'inv4', more: { orbe: 100, nova: 100 } },
-      { n: 6, text: 'Orbe Gélido e Nova Glacial causam 120% mais dano. O Orbe custa metade.', flag: 'inv6', more: { orbe: 120, nova: 120 }, costPct: { orbe: -50 } }] },
+      { n: 6, text: 'Orbe Gélido e Nova Glacial causam 90% mais dano. O Orbe custa metade.', flag: 'inv6', more: { orbe: 90, nova: 90 }, costPct: { orbe: -50 } }] },
   predador: { name: 'Encarnação do Predador', cls: 'cacadora', skills: ['sentinela', 'multitiro'], pieces: { elmo: 'Olhos do Predador', ombros: 'Dorso do Predador', peito: 'Costelas do Predador', luvas: 'Presas do Predador', calcas: 'Salto do Predador', botas: 'Garras do Predador' },
     bonus: [
       { n: 2, text: 'Podes ter mais 2 Sentinelas e elas duram para sempre. Cada uma ativa dá 15% mais dano a Multitiro, Flecha Perfurante e Chuva de Flechas.', flag: 'pred2', more: { sentinela: 60 } },
@@ -279,13 +280,22 @@ G.FILTERS = [
 
 // ---------------------------------------------------------------- inimigos
 G.MONSTERS = {
-  esqueleto: { name: 'Esqueleto', life: 1, dmg: 1, speed: 3.6, r: .55, range: 1.7, atk: 1.2, xp: 1, w: 30 },
-  arqueiro:  { name: 'Arqueiro de Osso', life: .75, dmg: .85, speed: 3.2, r: .5, range: 11, atk: 1.9, xp: 1.1, w: 16, ranged: 'fis' },
-  carnical:  { name: 'Carniçal', life: .6, dmg: .7, speed: 6, r: .5, range: 1.5, atk: .9, xp: .8, w: 22, pack: 1.6 },
-  brutamontes:{ name: 'Brutamontes', life: 3.2, dmg: 2, speed: 2.5, r: .95, range: 2.6, atk: 1.8, xp: 2.6, w: 10, slam: true, pack: .35 },
-  xama:      { name: 'Xamã', life: .9, dmg: 1, speed: 2.9, r: .5, range: 10, atk: 2.2, xp: 1.6, w: 9, ranged: 'fogo', pack: .4 },
-  inchado:   { name: 'Inchado', life: 1.4, dmg: 2.4, speed: 3, r: .8, range: 1.8, atk: 1, xp: 1.3, w: 9, boom: true, pack: .5 },
-  espectro:  { name: 'Espectro', life: .8, dmg: .9, speed: 4.4, r: .5, range: 1.6, atk: 1.1, xp: 1.2, w: 12, ghost: true, elem: 'gelo' }
+  esqueleto: { name: 'Esqueleto', life: 1, dmg: 1, speed: 3.6, r: .55, range: 1.7, atk: 1.2, xp: 1 },
+  arqueiro:  { name: 'Arqueiro de Osso', life: .75, dmg: .85, speed: 3.2, r: .5, range: 11, atk: 1.9, xp: 1.1, ranged: 'fis' },
+  carnical:  { name: 'Carniçal', life: .6, dmg: .7, speed: 6, r: .5, range: 1.5, atk: .9, xp: .8, pack: 1.6 },
+  brutamontes:{ name: 'Brutamontes', life: 3.2, dmg: 2, speed: 2.5, r: .95, range: 2.6, atk: 1.8, xp: 2.6, slam: true, pack: .35 },
+  xama:      { name: 'Xamã', life: .9, dmg: 1, speed: 2.9, r: .5, range: 10, atk: 2.2, xp: 1.6, ranged: 'fogo', pack: .4 },
+  inchado:   { name: 'Inchado', life: 1.4, dmg: 2.4, speed: 3, r: .8, range: 1.8, atk: 1, xp: 1.3, boom: true, pack: .5 },
+  espectro:  { name: 'Espectro', life: .8, dmg: .9, speed: 4.4, r: .5, range: 1.6, atk: 1.1, xp: 1.2, ghost: true, elem: 'gelo' },
+  // os que só vivem num tema (o peso está em G.THEMES). ia: como se portam, em WILD no game.js
+  coveiro:   { name: 'Coveiro', life: 1.5, dmg: .9, speed: 2.4, r: .55, range: 10, atk: 2.4, xp: 2, ia: 'coveiro', ranged: 'alma', pack: .2, nota: 'Levanta esqueletos enquanto estiver vivo' },
+  morcego:   { name: 'Morcego de Cova', life: .42, dmg: .6, speed: 7, r: .45, range: 1.5, atk: .7, xp: .6, ia: 'morcego', fly: true, pack: 1.5, nota: 'Morde e foge' },
+  diabrete:  { name: 'Diabrete', life: .65, dmg: 1, speed: 4.6, r: .45, range: 11, atk: 2.3, xp: 1.1, ia: 'diabrete', ranged: 'lava', nota: 'Atira lava para onde estás e recua' },
+  escoria:   { name: 'Golem de Escória', life: 2.6, dmg: 1.8, speed: 2.4, r: .95, range: 2.6, atk: 2, xp: 2.2, slam: true, split: 2, pack: .35, nota: 'Parte-se em dois quando cai' },
+  lobo:      { name: 'Lobo da Geada', life: .7, dmg: .95, speed: 6.6, r: .55, range: 1.6, atk: 1.1, xp: .9, ia: 'lobo', elem: 'gelo', pack: 1.3, nota: 'Cerca-te e salta' },
+  guarda:    { name: 'Guarda Gelado', life: 1.9, dmg: 1.5, speed: 2.9, r: .65, range: 3.4, atk: 2.2, xp: 1.9, ia: 'guarda', front: .3, elem: 'gelo', pack: .5, nota: 'O escudo trava 70% do dano pela frente' },
+  javali:    { name: 'Javali Podre', life: 1.6, dmg: 1.4, speed: 4, r: .75, range: 1.9, atk: 1.4, xp: 1.6, ia: 'javali', pack: .55, nota: 'Carrega a direito; se bater na parede fica tonto' },
+  raizeiro:  { name: 'Raizeiro', life: 2, dmg: 1.1, speed: 1.8, r: .75, range: 12, atk: 2.8, xp: 2, ia: 'raizeiro', ranged: 'raiz', pack: .35, nota: 'As raízes prendem-te: rebola para te soltares' }
 };
 for (const id in G.MONSTERS) G.MONSTERS[id].id = id;
 G.ELITE_AFFIXES = {
@@ -294,19 +304,21 @@ G.ELITE_AFFIXES = {
 // moves: os golpes de cada fase. A segunda começa a 65% da Vida, a terceira a 30%, e somam-se às anteriores.
 G.BOSS_PHASES = [.65, .3];
 // Quantas vezes a Vida de um inimigo normal. Só sobe quando já é provável teres conjunto.
-G.bossLife = tier => 20 + G.clamp(tier - 4, 0, 14) * 2.5;
+G.bossLife = tier => 14 + G.clamp(tier - 1, 0, 16) * 1.5;
 G.BOSSES = [
-  { id: 'carrasco', name: 'Oriel, o Carrasco', color: 0x8a2018, moves: [['slam', 'charge', 'sweep'], ['hook', 'adds'], ['cross']] },
-  { id: 'matriarca', name: 'Matriarca de Cinza', color: 0xc2561a, moves: [['nova', 'meteors', 'ring'], ['spiral', 'adds'], ['cross']] },
-  { id: 'rei', name: 'O Rei Sem Inverno', color: 0x4a86b8, moves: [['nova', 'slam', 'blink'], ['prison', 'beam'], ['ring']] }
+  { id: 'carrasco', name: 'Oriel, o Carrasco', color: 0x8a2018, moves: [['slam', 'charge', 'sweep'], ['hook', 'adds'], ['cross']], adds: ['carnical', 'diabrete'], el: 'fogo', cor: 0xff7a2a },
+  { id: 'matriarca', name: 'Matriarca de Cinza', color: 0xc2561a, moves: [['nova', 'meteors', 'ring'], ['spiral', 'adds'], ['cross']], adds: ['esqueleto', 'morcego'], el: 'fogo', cor: 0xff7a2a },
+  { id: 'rei', name: 'O Rei Sem Inverno', color: 0x4a86b8, moves: [['nova', 'slam', 'blink'], ['prison', 'beam'], ['ring']], adds: ['esqueleto', 'lobo'], el: 'gelo', cor: 0x7fd0ff },
+  { id: 'cervo', name: 'Cernos, Senhor da Galhada', color: 0x5a9a3a, moves: [['roots', 'charge', 'sweep'], ['stampede', 'adds'], ['storm']], adds: ['carnical', 'javali'], el: 'raio', cor: 0xa8f05a }
 ];
+G.bossOf = theme => G.BOSSES.find(b => b.id === G.THEMES.find(t => t.id === theme).boss);
 
 // ---------------------------------------------------------------- fendas
 G.THEMES = [
-  { id: 'cripta', name: 'Cripta Afundada', floor: 0x5b5450, wall: 0x443c3a, top: 0x15110f, fog: 0x0c0a0c, light: 0xffa050, amb: 0x5a5470, prop: 'osso' },
-  { id: 'forja', name: 'Forja Morta', floor: 0x54403a, wall: 0x4a2c22, top: 0x160a07, fog: 0x120604, light: 0xff5a20, amb: 0x7a4438, prop: 'brasa' },
-  { id: 'gelo', name: 'Catedral de Gelo', floor: 0x5c7080, wall: 0x3f5566, top: 0x0c141b, fog: 0x060c12, light: 0x7fd0ff, amb: 0x5a7a9c, prop: 'cristal' },
-  { id: 'bosque', name: 'Bosque Apodrecido', floor: 0x4c5236, wall: 0x37402a, top: 0x0b0f08, fog: 0x070a06, light: 0xb0e060, amb: 0x5c6a4c, prop: 'cogumelo' }
+  { id: 'cripta', name: 'Cripta Afundada', floor: 0x5b5450, wall: 0x443c3a, top: 0x15110f, fog: 0x0c0a0c, light: 0xffa050, amb: 0x5a5470, prop: 'osso', boss: 'matriarca', mons: { esqueleto: 28, arqueiro: 16, carnical: 14, espectro: 8, inchado: 8, coveiro: 11, morcego: 19 } },
+  { id: 'forja', name: 'Forja Morta', floor: 0x54403a, wall: 0x4a2c22, top: 0x160a07, fog: 0x120604, light: 0xff5a20, amb: 0x7a4438, prop: 'brasa', boss: 'carrasco', mons: { esqueleto: 14, brutamontes: 11, xama: 13, inchado: 9, carnical: 12, diabrete: 24, escoria: 15 } },
+  { id: 'gelo', name: 'Catedral de Gelo', floor: 0x5c7080, wall: 0x3f5566, top: 0x0c141b, fog: 0x060c12, light: 0x7fd0ff, amb: 0x5a7a9c, prop: 'cristal', boss: 'rei', mons: { espectro: 22, esqueleto: 16, arqueiro: 14, brutamontes: 6, lobo: 26, guarda: 16 } },
+  { id: 'bosque', name: 'Bosque Apodrecido', floor: 0x4c5236, wall: 0x37402a, top: 0x0b0f08, fog: 0x070a06, light: 0xb0e060, amb: 0x5c6a4c, prop: 'cogumelo', boss: 'cervo', mons: { carnical: 20, inchado: 13, xama: 12, arqueiro: 9, espectro: 6, brutamontes: 5, javali: 20, raizeiro: 14 } }
 ];
 G.MAP_MODS = [
   { id: 'vida', text: 'Os inimigos têm +35% de Vida', life: .35, bonus: 22 }, { id: 'dano', text: 'Os inimigos causam +25% de dano', dmg: .25, bonus: 24 },

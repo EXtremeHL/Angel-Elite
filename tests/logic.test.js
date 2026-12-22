@@ -78,6 +78,16 @@ test('suportes: só mexem na habilidade onde estão', () => {
   const h = G.newHero('x', 'cacadora'), a = G.compute(h); h.skills.tiro.sup = ['multi']; const b = G.compute(h);
   assert.equal(b.info.tiro.projs, 2); assert(b.info.tiro.dmg < a.info.tiro.dmg); assert.equal(b.info.multitiro.dmg, a.info.multitiro.dmg);
 });
+test('conjunto completo vale pelo menos quatro vezes seis raros (mediana de 25 sorteios)', () => {
+  for (const [set, sk] of [['vendaval', 'redemoinho'], ['montanha', 'terramoto'], ['cometa', 'meteoro'], ['inverno', 'orbe'], ['predador', 'multitiro'], ['profana', 'multitiro']]) for (const lvl of [20, 40, 60]) {
+    const cls = G.SETS[set].cls, R = Array.from({ length: 25 }, () => { const h = G.newHero('x', cls); h.level = lvl; h.bar[0] = sk; if (set === 'predador') h.bar[1] = 'sentinela'; for (const e of G.EQUIP) h.equip[e] = G.makeItem({ ilvl: lvl, cls, slot: G.slotOf(e), rarity: 'raro' }); const a = G.compute(h).info[sk].dps; Object.keys(G.SETS[set].pieces).forEach(s => h.equip[s] = G.makeItem({ ilvl: lvl, cls, rarity: 'conjunto', set, slot: s })); return G.compute(h).info[sk].dps / a; }).sort((a, b) => a - b);
+    assert(R[12] > 4, `${set} nv ${lvl}: ${R[12].toFixed(1)}×`);
+  }
+});
+test('temas: cada um tem dois inimigos só seus e um guardião diferente', () => {
+  for (const t of G.THEMES) { assert(Object.keys(t.mons).filter(k => { assert(G.MONSTERS[k], k); return G.THEMES.every(o => o === t || !o.mons[k]); }).length >= 2, t.id); assert(G.bossOf(t.id), t.id); }
+  assert.equal(new Set(G.THEMES.map(t => t.boss)).size, G.THEMES.length);
+});
 test('curva: uma build de conjunto mata, uma sem conjunto sofre', () => {
   for (const [cls, set, sk] of [['guerreiro', 'vendaval', 'redemoinho'], ['guerreiro', 'montanha', 'terramoto'], ['feiticeira', 'cometa', 'meteoro'], ['feiticeira', 'inverno', 'orbe'], ['cacadora', 'predador', 'multitiro'], ['cacadora', 'profana', 'multitiro']])
     for (const lvl of [1, 10, 20, 30, 45, 60]) {
@@ -86,7 +96,7 @@ test('curva: uma build de conjunto mata, uma sem conjunto sofre', () => {
       h.skills[sk].lvl = Math.min(20, 1 + Math.floor(lvl / 3)); h.skills[sk].sup = ['brutal', 'letal', 'ifogo'].slice(0, 1 + lvl / 12 | 0); h.skills[sk].sockets = 5;
       const raw = G.compute(h).info[sk], life = G.monsterLife(lvl); let six = '';
       if (lvl >= 20) { Object.keys(G.SETS[set].pieces).forEach(s => h.equip[s] = G.makeItem({ ilvl: lvl, cls, rarity: 'conjunto', set, slot: s })); six = (life / G.compute(h).info[sk].dps).toFixed(2); }
-      assert(lvl > 30 || life / raw.dps < 6, 'raro demora demais'); assert(!six || +six < life / raw.dps / 2, set + ' completo não compensa');
+      assert(lvl > 30 || life / raw.dps < 6, 'raro demora demais'); 
       const S = G.compute(h); console.log(`     ${set.padEnd(9)} nv ${String(lvl).padStart(2)}  segundos por inimigo: raro ${(life / raw.dps).toFixed(2)}  conjunto ${six || '-'}  vida ${S.life}+${S.es} golpes ${((S.life + S.es) / (G.monsterDamage(lvl) * (1 - S.mitig))).toFixed(0)}`);
     }
 });
