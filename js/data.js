@@ -219,36 +219,40 @@ for (const id in G.LEGENDS) G.LEGENDS[id].id = id;
 G.SETS = {
   vendaval: { name: 'Herança do Vendaval', cls: 'guerreiro', skills: ['redemoinho'], pieces: { elmo: 'Olhar do Vendaval', ombros: 'Asas do Vendaval', peito: 'Peito do Vendaval', luvas: 'Garras do Vendaval', calcas: 'Passada do Vendaval', botas: 'Rasto do Vendaval' },
     bonus: [
-      { n: 2, text: 'Redemoinho custa metade e andas 40% mais depressa enquanto giras.', flag: 'vend2', costPct: { redemoinho: -50 } },
-      { n: 4, text: 'Sofres 50% menos dano enquanto giras.', flag: 'vend4' },
-      { n: 6, text: 'Redemoinho causa 600% mais dano e larga tornados.', flag: 'vend6', more: { redemoinho: 600 } }] },
+      { n: 2, text: 'Redemoinho causa 60% mais dano, custa metade e andas 40% mais depressa enquanto giras.', flag: 'vend2', more: { redemoinho: 60 }, costPct: { redemoinho: -50 } },
+      { n: 4, text: 'Redemoinho causa 100% mais dano. Sofres 50% menos dano enquanto giras.', flag: 'vend4', more: { redemoinho: 100 } },
+      { n: 6, text: 'Redemoinho causa 120% mais dano e larga tornados.', flag: 'vend6', more: { redemoinho: 120 } }] },
   montanha: { name: 'Ira da Montanha', cls: 'guerreiro', skills: ['salto', 'terramoto'], pieces: { elmo: 'Cume da Montanha', ombros: 'Peso da Montanha', peito: 'Coração da Montanha', luvas: 'Mãos da Montanha', calcas: 'Raízes da Montanha', botas: 'Base da Montanha' },
     bonus: [
-      { n: 2, text: 'Salto Devastador abre um Terramoto onde cais.', flag: 'mont2' },
-      { n: 4, text: 'Salto e Terramoto recarregam em metade do tempo. Sofres 40% menos dano perto de um Terramoto.', flag: 'mont4', cdr: { salto: 50, terramoto: 50 } },
-      { n: 6, text: 'Salto e Terramoto causam 650% mais dano.', flag: 'mont6', more: { salto: 650, terramoto: 650 } }] },
+      { n: 2, text: 'Salto e Terramoto causam 60% mais dano. O Salto abre um Terramoto onde cais.', flag: 'mont2', more: { salto: 60, terramoto: 60 } },
+      { n: 4, text: 'Salto e Terramoto causam 100% mais dano e recarregam em metade do tempo. Sofres 40% menos dano perto de um Terramoto.', flag: 'mont4', more: { salto: 100, terramoto: 100 }, cdr: { salto: 50, terramoto: 50 } },
+      { n: 6, text: 'Salto e Terramoto causam 135% mais dano.', flag: 'mont6', more: { salto: 135, terramoto: 135 } }] },
   cometa: { name: 'Regalia do Cometa', cls: 'feiticeira', skills: ['meteoro'], pieces: { elmo: 'Diadema do Cometa', ombros: 'Cauda do Cometa', peito: 'Manto do Cometa', luvas: 'Toque do Cometa', calcas: 'Órbita do Cometa', botas: 'Queda do Cometa' },
     bonus: [
-      { n: 2, text: 'Acertar com Fogo, Gelo ou Raio chama um Meteoro grátis. Uma vez a cada 3 segundos por elemento.', flag: 'com2' },
-      { n: 4, text: 'Cada elemento usado nos últimos 6 segundos reduz o dano sofrido em 18%.', flag: 'com4' },
-      { n: 6, text: 'Meteoro causa 500% mais dano e custa metade.', flag: 'com6', more: { meteoro: 500 }, costPct: { meteoro: -50 } }] },
+      { n: 2, text: 'Meteoro causa 60% mais dano. Acertar com Fogo, Gelo ou Raio chama um Meteoro grátis, uma vez a cada 3 segundos por elemento.', flag: 'com2', more: { meteoro: 60 } },
+      { n: 4, text: 'Meteoro causa 100% mais dano. Cada elemento usado nos últimos 6 segundos reduz o dano sofrido em 18%.', flag: 'com4', more: { meteoro: 100 } },
+      { n: 6, text: 'Meteoro causa 90% mais dano e custa metade.', flag: 'com6', more: { meteoro: 90 }, costPct: { meteoro: -50 } }] },
   inverno: { name: 'Véu do Inverno', cls: 'feiticeira', skills: ['orbe', 'nova'], pieces: { elmo: 'Véu do Inverno', ombros: 'Neve do Inverno', peito: 'Abraço do Inverno', luvas: 'Dedos do Inverno', calcas: 'Silêncio do Inverno', botas: 'Trilho do Inverno' },
     bonus: [
-      { n: 2, text: 'Cada acerto do Orbe Gélido adianta a Nova Glacial em 0,3 segundos.', flag: 'inv2' },
-      { n: 4, text: 'Sofres 50% menos dano durante 5 segundos depois de uma Nova.', flag: 'inv4' },
-      { n: 6, text: 'Orbe Gélido e Nova Glacial causam 600% mais dano. O Orbe custa metade.', flag: 'inv6', more: { orbe: 600, nova: 600 }, costPct: { orbe: -50 } }] },
+      { n: 2, text: 'Orbe Gélido e Nova Glacial causam 60% mais dano. Cada acerto do Orbe adianta a Nova em 0,3 segundos.', flag: 'inv2', more: { orbe: 60, nova: 60 } },
+      { n: 4, text: 'Orbe Gélido e Nova Glacial causam 100% mais dano. Sofres 50% menos dano durante 5 segundos depois de uma Nova.', flag: 'inv4', more: { orbe: 100, nova: 100 } },
+      { n: 6, text: 'Orbe Gélido e Nova Glacial causam 120% mais dano. O Orbe custa metade.', flag: 'inv6', more: { orbe: 120, nova: 120 }, costPct: { orbe: -50 } }] },
   predador: { name: 'Encarnação do Predador', cls: 'cacadora', skills: ['sentinela', 'multitiro'], pieces: { elmo: 'Olhos do Predador', ombros: 'Dorso do Predador', peito: 'Costelas do Predador', luvas: 'Presas do Predador', calcas: 'Salto do Predador', botas: 'Garras do Predador' },
     bonus: [
-      { n: 2, text: 'Podes ter mais 2 Sentinelas e elas duram para sempre.', flag: 'pred2' },
-      { n: 4, text: 'As Sentinelas disparam Multitiro, Flecha Perfurante e Chuva de Flechas quando tu o fazes.', flag: 'pred4' },
-      { n: 6, text: 'Sentinela causa 300% mais dano. Cada Sentinela ativa dá 70% mais dano a essas três habilidades.', flag: 'pred6', more: { sentinela: 300 } }] },
+      { n: 2, text: 'Podes ter mais 2 Sentinelas e elas duram para sempre. Cada uma ativa dá 15% mais dano a Multitiro, Flecha Perfurante e Chuva de Flechas.', flag: 'pred2', more: { sentinela: 60 } },
+      { n: 4, text: 'As Sentinelas disparam essas três habilidades quando tu o fazes.', flag: 'pred4', more: { sentinela: 60 } },
+      { n: 6, text: 'O bónus por Sentinela ativa sobe de 15% para 70%.', flag: 'pred6', more: { sentinela: 60 } }] },
   profana: { name: 'Essência Profana', cls: 'cacadora', skills: ['multitiro', 'sombra'], pieces: { elmo: 'Máscara Profana', ombros: 'Espinhos Profanos', peito: 'Couraça Profana', luvas: 'Garras Profanas', calcas: 'Pele Profana', botas: 'Marcha Profana' },
     bonus: [
-      { n: 2, text: 'Passo Sombrio devolve 50 de Concentração e recarrega ao matares 10 inimigos.', flag: 'prof2' },
-      { n: 4, text: 'Durante 4 segundos após Passo Sombrio, sofres 50% menos dano.', flag: 'prof4' },
-      { n: 6, text: 'Multitiro causa 550% mais dano e custa metade.', flag: 'prof6', more: { multitiro: 550 }, costPct: { multitiro: -50 } }] }
+      { n: 2, text: 'Multitiro causa 60% mais dano. Passo Sombrio devolve 50 de Concentração e recarrega ao matares 10 inimigos.', flag: 'prof2', more: { multitiro: 60 } },
+      { n: 4, text: 'Multitiro causa 100% mais dano. Durante 4 segundos após Passo Sombrio, sofres 50% menos dano.', flag: 'prof4', more: { multitiro: 100 } },
+      { n: 6, text: 'Multitiro causa 105% mais dano e custa metade.', flag: 'prof6', more: { multitiro: 105 }, costPct: { multitiro: -50 } }] }
 };
 for (const id in G.SETS) G.SETS[id].id = id;
+// Legado: no primeiro destes níveis escolhes um conjunto; em cada um deles recebes uma peça. O último completa-o.
+G.LEGACY = [8, 11, 14, 16, 18, 20];
+// primeiro os lugares que ainda não tens desse conjunto, por esta ordem
+G.LEGACY_ORDER = ['botas', 'luvas', 'calcas', 'elmo', 'ombros', 'peito'];
 
 // ---------------------------------------------------------------- moedas de criação
 G.ORBS = {
@@ -287,10 +291,14 @@ for (const id in G.MONSTERS) G.MONSTERS[id].id = id;
 G.ELITE_AFFIXES = {
   veloz: { name: 'Veloz' }, blindado: { name: 'Blindado' }, fundido: { name: 'Fundido' }, gelado: { name: 'Congelante' }, eletrico: { name: 'Elétrico' }, vortice: { name: 'Vórtice' }, vampiro: { name: 'Vampírico' }, arcano: { name: 'Arcano' }
 };
+// moves: os golpes de cada fase. A segunda começa a 65% da Vida, a terceira a 30%, e somam-se às anteriores.
+G.BOSS_PHASES = [.65, .3];
+// Quantas vezes a Vida de um inimigo normal. Só sobe quando já é provável teres conjunto.
+G.bossLife = tier => 20 + G.clamp(tier - 4, 0, 14) * 2.5;
 G.BOSSES = [
-  { id: 'carrasco', name: 'Oriel, o Carrasco', color: 0x8a2018, moves: ['slam', 'charge', 'adds'] },
-  { id: 'matriarca', name: 'Matriarca de Cinza', color: 0xc2561a, moves: ['nova', 'meteors', 'adds'] },
-  { id: 'rei', name: 'O Rei Sem Inverno', color: 0x4a86b8, moves: ['nova', 'slam', 'beam'] }
+  { id: 'carrasco', name: 'Oriel, o Carrasco', color: 0x8a2018, moves: [['slam', 'charge', 'sweep'], ['hook', 'adds'], ['cross']] },
+  { id: 'matriarca', name: 'Matriarca de Cinza', color: 0xc2561a, moves: [['nova', 'meteors', 'ring'], ['spiral', 'adds'], ['cross']] },
+  { id: 'rei', name: 'O Rei Sem Inverno', color: 0x4a86b8, moves: [['nova', 'slam', 'blink'], ['prison', 'beam'], ['ring']] }
 ];
 
 // ---------------------------------------------------------------- fendas

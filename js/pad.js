@@ -72,13 +72,14 @@
     const r = lay.root, q = s => [...r.querySelectorAll(s)].find(e => !e.disabled && e.offsetParent !== null), n = Object.keys(U.open).find(k => k !== 'inventario') || 'inventario';
     if (lay.id === 'menu') return q('.ch') || q('.cl1.s') || q('.btn'); if (lay.id === 'morte') return q('.btn.main'); if (lay.id[0] !== 'p') return q('.btn'); // na morte espera-se por Levantar, para um A apressado não sair da fenda
    
-    return ({ inventario: () => q('.grid .it.new') || q('.doll .it'), habilidades: () => q('[data-a=need]') || q('.sk1.s'), mapa: () => q('[data-a=back]') || q('.rt'), opcoes: () => q('.op button,.op select,.op input') }[n] || (() => q(`.pn[data-n=${n}] .bd button`)))() || all(lay)[0];
+    return ({ inventario: () => q('[data-a=legacy]') || q('.grid .it.new') || q('.doll .it'), habilidades: () => q('[data-a=need]') || q('.sk1.s'), mapa: () => q('[data-a=back]') || q('.rt'), opcoes: () => q('.op button,.op select,.op input') }[n] || (() => q(`.pn[data-n=${n}] .bd button`)))() || all(lay)[0];
   };
   // vizinho mais próximo na direção pedida; dentro do mesmo painel sempre que houver um
   const step = (lay, dx, dy) => {
-    const a = cur.getBoundingClientRect(), [ax, ay] = mid(a), pn = cur.closest('.pn'), L = all(lay).filter(e => e !== cur); let best = null, bs = 1e9;
+    const box = e => (e.closest('.setb') || e).getBoundingClientRect(); // num conjunto a linha toda conta como o botão dela
+    const a = box(cur), [ax, ay] = mid(a), pn = cur.closest('.pn'), L = all(lay).filter(e => e !== cur); let best = null, bs = 1e9;
     for (const e of L) {
-      const r = e.getBoundingClientRect(), far = e.closest('.pn') !== pn; if (far) { if (dy) continue; const v = e.closest('.bd'), w = v && v.getBoundingClientRect(); if (w && (r.bottom < w.top || r.top > w.bottom)) continue; }
+      const r = box(e), far = e.closest('.pn') !== pn; if (far) { if (dy) continue; const v = e.closest('.bd'), w = v && v.getBoundingClientRect(); if (w && (r.bottom < w.top || r.top > w.bottom)) continue; }
       const al = dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : dy > 0 ? r.top - a.bottom : a.top - r.bottom; if (al < -Math.min(dx ? a.width : a.height, dx ? r.width : r.height) * .5) continue; const [x, y] = mid(r); if ((x - ax) * dx + (y - ay) * dy < 2) continue;
       const gap = dx ? Math.max(0, r.top - a.bottom + 4, a.top - r.bottom + 4) : Math.max(0, r.left - a.right + 4, a.left - r.right + 4), off = dx ? Math.abs(y - ay) : Math.abs(x - ax); if (dx && gap > 0 && !far && r.height < 200) continue;
       const s = Math.max(0, al) + gap * 2 + off * .3 + (far ? 1e4 : 0); if (s < bs) { bs = s; best = e; }

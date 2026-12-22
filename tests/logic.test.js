@@ -45,12 +45,27 @@ test('orbes: cada um só aceita o que deve, e corrompido não muda', () => {
 test('reforjar: fica igual a um item desse nível com a mesma sorte', () => {
   for (let i = 0; i < 300; i++) { const it = G.makeItem({ ilvl: 10, cls: 'cacadora', rarity: 'lendario' }), n = it.affixes.length, d = it.dmg || it.def || 0; assert(G.reforge(it, 50)); assert.equal(it.ilvl, 50); assert.equal(it.affixes.length, n); assert(!d || (it.dmg || it.def) > d * 5); assert(!G.reforge(it, 50)); for (const a of it.affixes) { const r = G.affixRange(a, 50); assert(a.v >= r[0] - 1 && a.v <= r[1] + 1, a.id + ' ' + a.v + ' ' + r); } }
 });
-test('conjunto: 6 peças multiplicam a habilidade certa e só essa', () => {
-  const h = G.newHero('x', 'feiticeira'); h.level = 30; wear(h, 'cometa', 5);
-  assert.equal(G.compute(h).skillMore.meteoro || 1, 1); wear(h, 'cometa', 6);
-  const S = G.compute(h); assert.equal(S.skillMore.meteoro, 6); assert(!S.skillMore.bolafogo);
-  assert(S.flags.has('com2') && S.flags.has('com4') && S.flags.has('com6'));
+test('conjunto: 2, 4 e 6 peças multiplicam a habilidade certa e só essa', () => {
+  const h = G.newHero('x', 'feiticeira'); h.level = 30; const at = n => { wear(h, 'cometa', n); return G.compute(h); }, near = (a, b) => assert(Math.abs(a - b) < .001, `${a} em vez de ${b}`);
+  assert(!at(1).skillMore.meteoro); near(at(2).skillMore.meteoro, 1.6); near(at(4).skillMore.meteoro, 3.2); near(at(5).skillMore.meteoro, 3.2); near(at(6).skillMore.meteoro, 6.08);
+  const S = G.compute(h); assert(!S.skillMore.bolafogo); assert(S.flags.has('com2') && S.flags.has('com4') && S.flags.has('com6'));
   const d = G.demands(S, h); assert.equal(d[0].skill, 'meteoro'); assert(!d[0].onBar);
+  for (const st of Object.values(G.SETS)) for (const b of st.bonus) if (st.id !== 'predador') assert(Object.keys(b.more).length, `${st.id} ${b.n} sem dano`);
+});
+test('plano do conjunto: junta o melhor de cada lugar, põe as habilidades na barra e não mexe no herói', () => {
+  const h = G.newHero('x', 'feiticeira'); h.level = 20; h.bar = ['dardo', 'bolafogo', 'nova', 'cadeia', 'teleporte', 'orbe']; for (const e of G.EQUIP) h.equip[e] = G.makeItem({ ilvl: 20, cls: h.cls, slot: G.slotOf(e), rarity: 'raro' });
+  const pc = (slot, ilvl) => G.makeItem({ ilvl, cls: h.cls, rarity: 'conjunto', set: 'cometa', slot }), was = JSON.stringify(h.equip); assert.equal(G.setPlan(h, 'cometa'), null); assert.equal(G.setPlan(h, 'vendaval'), null);
+  h.bag[0] = pc('elmo', 10); h.bag[1] = pc('elmo', 20); h.bag[2] = pc('botas', 20); h.bag[3] = pc('luvas', 20); h.stash[5] = pc('peito', 20);
+  let p = G.setPlan(h, 'cometa'); assert.equal(p.n, 3); assert.equal(p.best.elmo.ref, 'b:1'); assert(p.bar.includes('meteoro') && p.bar.includes('dardo')); assert.equal(new Set(p.bar).size, 6); assert(p.full.dps > p.now.dps * 1.5); assert(!p.worn);
+  p = G.setPlan(h, 'cometa', true); assert.equal(p.n, 4); assert.equal(p.best.peito.ref, 's:5'); assert.equal(JSON.stringify(h.equip), was); assert(!h.bar.includes('meteoro'));
+  h.level = 5; assert(!G.setPlan(h, 'cometa').bar.includes('meteoro'), 'não põe na barra o que ainda não tens');
+});
+test('Legado: seis peças, a última no nível 20, e guardiões com Vida que só sobe', () => {
+  assert.equal(G.LEGACY.length, 6); assert.equal(G.LEGACY[5], 20); for (const st of Object.values(G.SETS)) assert.deepEqual([...G.LEGACY_ORDER].sort(), Object.keys(st.pieces).sort());
+  for (let t = 1; t < 60; t++) assert(G.bossLife(t + 1) >= G.bossLife(t)); for (const b of G.BOSSES) assert.equal(b.moves.length, G.BOSS_PHASES.length + 1);
+});
+test('ficha: habilidades com recarga somam-se em vez de contar só a melhor', () => {
+  const h = G.newHero('x', 'guerreiro'); h.level = 30; h.bar = ['golpe', 'salto', null, null, null, null]; const a = G.compute(h).dps; h.bar[2] = 'terramoto'; assert(G.compute(h).dps > a * 1.05); h.bar = ['golpe', null, null, null, null, null]; const S = G.compute(h); assert(Math.abs(S.dps - S.info.golpe.dps) < .01);
 });
 test('Grandeza Régia tira uma peça ao requisito', () => {
   const h = G.newHero('x', 'guerreiro'); h.level = 30; wear(h, 'vendaval', 5); h.equip.anel1 = G.makeItem({ ilvl: 30, cls: 'guerreiro', legend: 'regia' });

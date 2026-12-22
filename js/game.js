@@ -53,7 +53,7 @@
     if (g.z && g.z.kind === 'rift') { g.z.back = [g.p.x, g.p.z]; }
     const p = g.p; swap(g.hub, ...g.hub.spawn); p.ang = Math.PI; p.life = g.S.life; p.es = g.S.es; p.flasks = [g.flaskMax(), g.flaskMax()];
     if (g.rift && g.rift.done) { freeZone(g.rift); g.rift = null; }
-    G.emit('save');
+    g.legacy(); G.emit('save');
   };
   g.flaskMax = () => 60;
   g.backToRift = () => { if (g.rift) swap(g.rift, ...g.rift.back); };
@@ -88,7 +88,7 @@
   g.spawn = (id, x, y, o = {}) => {
     const z = g.z, K = o.boss || G.MONSTERS[id], M = z.mods || {}, L = z.lvl;
     if (!G.isFloor(z.map, x, y)) { const f = G.nearestFloor(z.map, x, y); if (f) [x, y] = f; }
-    const boss = !!o.boss, em = boss ? 46 * (M.boss ? 2 : 1) : o.elite === 'raro' ? 7 : o.elite === 'campeao' ? 4 : 1, sc = boss ? 1.55 : o.elite === 'raro' ? 1.35 : o.elite ? 1.18 : G.rand(.92, 1.06);
+    const boss = !!o.boss, em = boss ? G.bossLife(z.route.tier) * (M.boss ? 2 : 1) : o.elite === 'raro' ? 7 : o.elite === 'campeao' ? 4 : 1, sc = boss ? 1.55 : o.elite === 'raro' ? 1.35 : o.elite ? 1.18 : G.rand(.92, 1.06);
     const has = a => o.affixes && o.affixes.includes(a);
     const m = { id, K, x, z: y, elite: o.elite, boss, affixes: o.affixes || [], pack: o.pack, r: (boss ? 1.1 : K.r) * sc, scale: sc, max: G.monsterLife(L) * (boss ? 1 : K.life) * em * (1 + (M.life || 0)), dmg: G.monsterDamage(L) * (boss ? 1.7 : K.dmg) * (o.elite ? 1.35 : 1) * (1 + (M.dmg || 0)), speed: (boss ? 3.7 : K.speed) * (1 + (M.speed || 0)) * (has('veloz') ? 1.45 : 1) * G.rand(.94, 1.06), ang: G.rand(0, 6), t: G.rand(0, 9), cd: G.rand(0, 1), weight: boss ? 0 : K.xp * (o.elite ? 3 : 1), awake: !!o.awake, st: {}, act: -1, spec: G.rand(2, 4), slow: 1 };
     m.hp = m.max; m.model = G.monsterModel(boss ? K.id : id, fx.monShadow); m.model.root.scale.setScalar(sc); m.model.root.position.set(x, 0, y);
@@ -103,23 +103,36 @@
   g.hit = (m, I, mul = 1, o = {}) => {
     if (!alive(m)) return; const S = g.S, p = g.p, B = p.buffs, el = I.elem; let d = I.dmg * mul * G.rand(.88, 1.12);
     if (B.grito) d *= S.flags.has('juramento') ? 1.75 : 1.25; if (B.poder) d *= 1.6;
-    if (S.flags.has('pred6') && PRED.includes(I.id)) d *= 1 + .7 * p.sentries.length;
+    if (PRED.includes(I.id)) d *= 1 + G.sentryBonus(S.flags) * p.sentries.length;
+    if (m.broken > 0) d *= 1.5;
     if (S.flags.has('concilio') && ['fis', 'fogo', 'gelo', 'raio'][Math.floor(g.time / 4) % 4] === el) d *= 2.5;
     if (S.flags.has('gelida') && (m.st.chill || m.st.freeze)) d *= 1.6;
     if (m.st.shock) d *= 1.18; if (m.hp < m.max * .35) d *= 1 + I.execute / 100; if (m.elite || m.boss) d *= 1 + I.elite / 100; if (m.affixes.includes('blindado')) d *= .6;
     const crit = Math.random() * 100 < I.crit; if (crit) d *= 1 + I.critD / 100;
     if (!(d > 0)) return; // nunca deixar um valor inválido chegar à Vida de um inimigo
-    m.hp -= d; m.flash = .1; wake(m); p.lastHit = m; p.lastHitT = g.time;
+    d = wound(m, d); m.flash = .1; wake(m); if (!d) return; p.lastHit = m; p.lastHitT = g.time;
     G.emit('dmg', d); if (G.opt.dano) g.text(m.x, 2.2 * m.scale, m.z, G.fmt(d), crit ? '#ffd84a' : '#f2ece0', crit ? 21 : 14);
     if (!o.quiet) { fx.burst(m.x, 1.1, m.z, el === 'fis' ? 0xa01810 : EC[el], crit ? 9 : 4, { speed: 4, size: .38, time: .4 }); }
     if (p.life > 0) { const cap = S.life * .025; let heal = Math.min(cap, d * I.leech / 100) + S.acerto * (o.quiet ? .2 : 1); if (heal > 0) g.heal(heal, true); }
     if (I.burn || (el === 'fogo' && Math.random() < .2)) m.st.burn = { t: 3, d: Math.max(m.st.burn ? m.st.burn.d : 0, d * .22 * (1 + (S.a.queima || 0) / 100)) }; if (I.chill || o.chill) m.st.chill = 3; if (I.shock) m.st.shock = 4;
     if (o.freeze) { if (m.boss) m.st.chill = 3; else m.st.freeze = o.freeze * (m.elite ? .5 : 1); } if (o.stun && !m.boss) m.st.stun = o.stun * (m.elite ? .5 : 1);
     if (o.push && !m.boss) { const a = Math.atan2(m.x - o.px, m.z - o.pz); m.kx = Math.sin(a) * o.push; m.kz = Math.cos(a) * o.push; }
+    if (m.boss && !(m.broken > 0)) stagger(m, d / m.max * 100 * (m.atk ? 1.4 : 1) + (o.stun ? 5 * o.stun : 0) + (o.freeze ? 4 : 0));
     if (I.id === 'orbe' && S.flags.has('inv2') && p.cds.nova) p.cds.nova -= .3;
     if (el !== 'fis') { p.elemT[el] = 6; if (S.flags.has('com2') && I.id !== 'meteoro' && I.id[0] !== '_' && !(p.comCd[el] > 0)) { p.comCd[el] = 3; cast('meteoro', p, m, { free: true, noEcho: true }); } }
     if (m.hp <= 0) die(m, I);
   };
+  // Guardiões: o dano enche a barra de atordoamento, mais ainda a meio de um golpe deles. Cheia, param e sofrem mais.
+  const STAG = 26, stagger = (m, v) => {
+    m.stag = (m.stag || 0) + v; if (m.stag < STAG) return; m.stag = 0; m.broken = 3.4; m.atk = m.dash = null; m.tok = (m.tok || 0) + 1; m.spec = 1;
+    fx.ring(m.x, m.z, 5, 0xffe08a, .6); fx.burst(m.x, 2, m.z, 0xffe08a, 60, { speed: 8, up: 8 }); fx.kick(.6); g.text(m.x, 4, m.z, 'Atordoado', '#ffe08a', 24, 1.4); G.emit('sfx', 'boom');
+  };
+  // Uma rajada não salta fases: o golpe para no limite, e enquanto o guardião muda de fase nada o fere.
+  const wound = (m, d) => {
+    if (m.boss) { if (m.guard > 0) return 0; const f = G.BOSS_PHASES[m.phase || 0]; if (f) d = Math.min(d, Math.max(0, m.hp - m.max * f + 1)); }
+    m.hp -= d; return d;
+  };
+  g.stagPct = m => m.broken > 0 ? 1 : (m.stag || 0) / STAG;
   const wake = m => { if (m.awake) return; m.awake = true; for (const o of g.z.mons) if (o.pack && o.pack === m.pack) o.awake = true; };
   const die = (m, I) => {
     m.dead = true; m.hp = 0; m.dt = 0; const p = g.p, S = g.S, z = g.z, h = g.hero; h.kills++; G.emit('sfx', m.boss ? 'boss' : 'die');
@@ -181,7 +194,15 @@
     d.gone = true; d.mesh.removeFromParent(); d.mesh.material.dispose(); if (d.beam) fx.kill(d.beam); G.emit('inv'); return true;
   };
   g.take = take;
-  g.gainXp = n => { const h = g.hero; if (h.level >= G.MAX_LEVEL) { h.xp = 0; return; } h.xp += n; while (h.level < G.MAX_LEVEL && h.xp >= G.xpFor(h.level)) { h.xp -= G.xpFor(h.level); h.level++; const p = g.p; g.refresh(); p.life = g.S.life; p.es = g.S.es; p.res = Math.max(p.res, g.S.resMax * .7); fx.beam && fx.ring(p.x, p.z, 7, 0xffd86a, .9); fx.burst(p.x, 1, p.z, 0xffd86a, 110, { up: 12, speed: 4, time: 1.2 }); fx.light(p.x, 4, p.z, 0xffd86a, 200); G.emit('level', h.level); G.emit('sfx', 'level'); } };
+  // Legado: entrega as peças devidas e faz crescer as que já deu até ao último nível do Legado
+  g.legacy = () => {
+    const h = g.hero, L = h.legacy; if (!L || !L.set) return; const top = G.LEGACY[G.LEGACY.length - 1], lvl = Math.min(h.level, top), due = G.LEGACY.filter(l => l <= h.level).length; let news = 0;
+    for (const it of [...Object.values(h.equip), ...h.bag, ...h.stash]) if (it && it.gift && G.reforge(it, lvl)) news++;
+    while (L.n < due) { const i = h.bag.indexOf(null); if (i < 0) { note('Inventário cheio: há uma peça do Legado à espera', '#ff9a7a'); break; } const it = G.makeItem({ ilvl: lvl, cls: h.cls, set: L.set, slot: G.LEGACY_ORDER.find(s => !(G.ownedPieces()[L.set] || new Set()).has(s)) || G.LEGACY_ORDER[L.n], rarity: 'conjunto' }); it.gift = it.fresh = true; h.bag[i] = it; L.n++; news++; G.emit('loot', it); G.emit('sfx', 'set'); }
+    if (news) { g.refresh(); G.emit('inv'); G.emit('save'); }
+  };
+  g.legacyDue = () => { const h = g.hero; return !!h && h.legacy && !h.legacy.set && h.level >= G.LEGACY[0]; };
+  g.gainXp = n => { const h = g.hero; if (h.level >= G.MAX_LEVEL) { h.xp = 0; return; } h.xp += n; while (h.level < G.MAX_LEVEL && h.xp >= G.xpFor(h.level)) { h.xp -= G.xpFor(h.level); h.level++; const p = g.p; g.refresh(); p.life = g.S.life; p.es = g.S.es; p.res = Math.max(p.res, g.S.resMax * .7); fx.beam && fx.ring(p.x, p.z, 7, 0xffd86a, .9); fx.burst(p.x, 1, p.z, 0xffd86a, 110, { up: 12, speed: 4, time: 1.2 }); fx.light(p.x, 4, p.z, 0xffd86a, 200); g.legacy(); G.emit('level', h.level); G.emit('sfx', 'level'); } };
 
   // ------------------------------------------------------------ formas de ataque
   const breakUrns = (x, y, r) => { for (const e of g.z.objs) if (e.kind === 'urn' && !e.used && Math.hypot(e.x - x, e.z - y) < r + .4) { e.used = true; e.mesh.visible = false; fx.burst(e.x, .5, e.z, 0xa06a40, 14, { up: 5 }); G.emit('sfx', 'urn'); if (Math.random() < .5) gold(e, 1); else if (Math.random() < .12) orb(e); } };
@@ -341,7 +362,7 @@
       R.visible = d < 30; if (d > 42 && !m.boss) continue; m.t += dt; m.moving = false;
       if (m.flash > 0) { m.flash -= dt; m.model.mat.emissive.setScalar(m.flash > 0 ? .55 : 0); if (m.flash <= 0) m.tint = null; }
       const st = m.st; for (const k of ['chill', 'freeze', 'stun', 'shock']) if (st[k] && (st[k] -= dt) <= 0) delete st[k];
-      if (st.burn) { st.burn.t -= dt; m.bt = (m.bt || 0) - dt; if (m.bt <= 0) { m.bt = .5; const q = st.burn.d * .5; m.hp -= q; G.emit('dmg', q); fx.burst(m.x, 1.4, m.z, 0xff7a2a, 3, { up: 4, speed: 1.5 }); if (m.hp <= 0) { die(m, g.S.info[g.hero.bar[0]] || Object.values(g.S.info)[0]); continue; } } if (st.burn.t <= 0) delete st.burn; }
+      if (st.burn) { st.burn.t -= dt; m.bt = (m.bt || 0) - dt; if (m.bt <= 0) { m.bt = .5; const q = wound(m, st.burn.d * .5); G.emit('dmg', q); fx.burst(m.x, 1.4, m.z, 0xff7a2a, 3, { up: 4, speed: 1.5 }); if (m.hp <= 0) { die(m, g.S.info[g.hero.bar[0]] || Object.values(g.S.info)[0]); continue; } } if (st.burn.t <= 0) delete st.burn; }
       const tint = st.freeze ? 1 : st.chill ? 2 : 0; if (m.flash <= 0 || !m.flash) if (m.tint !== tint) { m.tint = tint; m.model.mat.emissive.setHex([0, 0x2a6a9a, 0x10304a][tint]); }
       if (m.kx || m.kz) { G.moveCircle(z.map, m, m.kx * dt * 2, m.kz * dt * 2); m.kx *= Math.exp(-dt * 9); m.kz *= Math.exp(-dt * 9); if (Math.abs(m.kx) + Math.abs(m.kz) < .1) m.kx = m.kz = 0; }
       let act = -1, anim = '';
@@ -362,7 +383,7 @@
             }
           } else if (m.K.ranged && m.los && d < m.K.range + 1) m.ang = Math.atan2(p.x - m.x, p.z - m.z); else follow(m, sp, dt);
         }
-        if (m.atk) { const A = m.atk; A.t += dt * sl; act = A.t / A.dur; anim = A.anim; if (!A.done && act >= A.at) { A.done = true; A.f && A.f(); } if (A.t >= A.dur) m.atk = null; if (m.dead) continue; }
+        if (m.atk) { const A = m.atk; A.t += dt * (m.boss ? 1 : sl); act = A.t / A.dur; anim = A.anim; if (!A.done && act >= A.at) { A.done = true; A.f && A.f(); } if (A.t >= A.dur) m.atk = null; if (m.dead) continue; }
         // empurrar-se uns aos outros, senão ficam todos no mesmo sítio
         for (let k = 0; k < 6; k++) { const o = list[Math.random() * list.length | 0]; push(m, o); } if (m.pack && m.pal) push(m, m.pal); if (d < m.r + p.r && !(p.act && p.act.lock) && !p.roll) { const q = (m.r + p.r - d) * .5; if (d > .01 && !m.boss) G.moveCircle(z.map, m, (m.x - p.x) / d * q, (m.z - p.z) / d * q); }
       }
@@ -382,21 +403,50 @@
       case 'arcano': beam(G.lerp(m.x, p.x, .5), G.lerp(m.z, p.z, .5), 7, m.dmg * .5, 5); break;
     }
   };
+  // ------------------------------------------------------------ guardiões
+  // Cada golpe avisa no chão antes de acertar. later() só dispara se o guardião não tiver sido atordoado entretanto.
+  const angOff = (x, y, a) => Math.abs(((Math.atan2(x, y) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const MOVES = {
+    slam(m, c) { const p = g.p, x = p.x, y = p.z, far = D2(m, p) > 5; m.ang = Math.atan2(x - m.x, y - m.z); fx.warn(x, y, 4.2, 1.05); strike(m, () => { if (far) { const f = G.nearestFloor(g.z.map, x - Math.sin(m.ang) * 2, y - Math.cos(m.ang) * 2); if (f) { m.x = f[0]; m.z = f[1]; } } boom(x, y, 4.2, c); if (Math.hypot(p.x - x, p.z - y) < 4.2 + p.r) hurt(m.dmg * 2.2, 'fis', m); }, 1.25, 'slam', .84); },
+    charge(m) { const p = g.p, a = m.ang = Math.atan2(p.x - m.x, p.z - m.z); fx.warnLine(m.x, m.z, a, 14, 2.6, .85); strike(m, () => { m.dash = { t: .52, x: Math.sin(a), z: Math.cos(a) }; }, .87, 'shout', .97); },
+    // varre tudo à frente: o lugar seguro é nas costas
+    sweep(m, c, r = 7, t = 1) { const p = g.p, a = m.ang = Math.atan2(p.x - m.x, p.z - m.z), arc = 3.7; fx.warnCone(m.x, m.z, a, r, arc, t); strike(m, () => { fx.slash(m.x, m.z, a, r, arc, c.col, 1.6); fx.kick(.5); G.emit('sfx', 'boom'); if (D2(m, p) < r + p.r && angOff(p.x - m.x, p.z - m.z, a) < arc / 2) hurt(m.dmg * 1.9, 'fis', m); }, t * 1.2, 'swing', .84); },
+    // corrente que puxa, e logo a seguir um golpe à volta dele
+    hook(m, c) { const p = g.p, a = m.ang = Math.atan2(p.x - m.x, p.z - m.z); fx.warnLine(m.x, m.z, a, 15, 1.7, .8); strike(m, () => {
+      fx.slash(m.x, m.z, a, 15, .12, 0xd8c8a8, .5); if (!inLine(p, m.x, m.z, a, 15, 1.7) || p.inv > 0) return; hurt(m.dmg * .7, 'fis', m); const f = G.nearestFloor(g.z.map, m.x + Math.sin(a) * 2.4, m.z + Math.cos(a) * 2.4); if (f && p.life > 0) { p.x = f[0]; p.z = f[1]; p.path = []; }
+      const x = m.x, y = m.z; fx.warn(x, y, 4.4, .95); c.later(.04, () => strike(m, null, 1.1, 'slam', .86)); c.later(.95, () => { boom(x, y, 4.4, c); if (Math.hypot(p.x - x, p.z - y) < 4.4 + p.r) hurt(m.dmg * 1.9, 'fis', m); }); }, .82, 'shoot', .97); },
+    // quatro fendas em cruz, depois outras quatro rodadas
+    cross(m, c) { const p = g.p, a0 = Math.atan2(p.x - m.x, p.z - m.z), x = m.x, y = m.z; m.ang = a0; const go = (a, t) => { for (let i = 0; i < 4; i++) fx.warnLine(x, y, a + i * Math.PI / 2, 15, 2.2, t); c.later(t, () => { let got = false; for (let i = 0; i < 4; i++) { const b = a + i * Math.PI / 2; for (let k = 1; k < 7; k++) fx.burst(x + Math.sin(b) * k * 2.3, .4, y + Math.cos(b) * k * 2.3, c.col, 9, { up: 8, speed: 3 }); got = got || inLine(p, x, y, b, 15, 2.2); } fx.kick(.5); G.emit('sfx', 'boom'); if (got) hurt(m.dmg * 1.7, c.el, m); }); }; go(a0, 1); c.later(.75, () => go(a0 + Math.PI / 4, 1)); strike(m, null, 1.9, 'slam', .5); },
+    // primeiro arde tudo menos junto a ele, depois só junto a ele
+    ring(m, c) { const p = g.p, x = m.x, y = m.z; fx.warnRing(x, y, 3.6, 12, 1.35); strike(m, () => { fx.ring(x, y, 12, c.col, .5); fx.kick(.4); G.emit('sfx', 'cast_' + c.el); const d = Math.hypot(p.x - x, p.z - y); if (d > 3.6 && d < 12.4) hurt(m.dmg * 1.8, c.el, m); fx.warn(x, y, 4.2, .9); c.later(.9, () => { boom(x, y, 4.2, c); if (Math.hypot(p.x - x, p.z - y) < 4.2 + p.r) hurt(m.dmg * 1.8, c.el, m); }); }, 2.3, 'shout', .587); },
+    nova(m, c) { strike(m, () => { for (let w = 0; w < (c.ph > 1 ? 3 : 2); w++) c.later(w * .45, () => { for (let i = 0; i < 16; i++) foeShot(m, i * .3927 + w * .196, { el: c.el, color: c.col, speed: 8, size: 1.2, dmg: m.dmg * .8 }); fx.ring(m.x, m.z, 3, c.col); G.emit('sfx', 'cast_' + c.el); }); }, .9, 'shout', .6); },
+    // braços de fogo a rodar: anda-se com eles
+    spiral(m, c) { const a0 = G.rand(0, 6), s = Math.random() < .5 ? 1 : -1, n = c.ph > 1 ? 4 : 3; strike(m, null, 3.1, 'shout', .5); for (let i = 0; i < 20; i++) c.later(.5 + i * .12, () => { for (let k = 0; k < n; k++) foeShot(m, a0 + s * i * .17 + k * Math.PI * 2 / n, { el: c.el, color: c.col, speed: 8.5, size: 1.1, dmg: m.dmg * .7 }); if (i % 4 === 0) G.emit('sfx', 'cast_' + c.el); }); },
+    meteors(m, c) { const p = g.p; strike(m, () => { for (let i = 0; i < (c.ph > 1 ? 10 : 7); i++) { const x = p.x + (i ? G.rand(-7, 7) : 0), y = p.z + (i ? G.rand(-7, 7) : 0), t = 1.1 + i * .16; fx.warn(x, y, 2.5, t); meteor(x, y, 2.5, null, 1, t, m.dmg * 1.4); } }, .8, 'shout', .4); },
+    beam(m, c) { strike(m, () => { for (let i = 0; i < (c.ph > 1 ? 3 : 2); i++) beam(m.x + G.rand(-5, 5), m.z + G.rand(-5, 5), 9, m.dmg * .6, 6); }, .7, 'cast'); },
+    adds(m) { strike(m, () => { for (let i = 0; i < 4; i++) { const s = g.spawn(G.pick(['carnical', 'esqueleto']), m.x + G.rand(-4, 4), m.z + G.rand(-4, 4), { awake: true }); s.sum = true; s.weight = 0; fx.burst(s.x, .5, s.z, 0xff7a2a, 16); } }, .8, 'shout'); },
+    // desaparece e volta nas tuas costas, já a armar o golpe
+    blink(m, c) { const p = g.p, f = G.nearestFloor(g.z.map, p.x - Math.sin(p.ang) * 2.6, p.z - Math.cos(p.ang) * 2.6); if (!f) return MOVES.slam(m, c); fx.burst(m.x, 1.5, m.z, c.col, 50, { speed: 6 }); fx.warn(f[0], f[1], 1.6, .5, c.col); strike(m, () => { m.x = f[0]; m.z = f[1]; fx.burst(m.x, 1.5, m.z, c.col, 50, { speed: 6 }); fx.ring(m.x, m.z, 3, c.col); G.emit('sfx', 'cast_' + c.el); c.later(.06, () => MOVES.sweep(m, c, 5.5, .8)); }, .5, 'cast', .98); },
+    // fecha-te num anel de gelo com duas saídas; o meio rebenta no fim
+    prison(m, c) { const p = g.p, x = p.x, y = p.z, gap = G.randi(0, 9); strike(m, null, 1, 'cast', .5); for (let i = 0; i < 10; i++) { if (i === gap || i === (gap + 5) % 10) continue; const a = i * .6283, u = x + Math.sin(a) * 4, v = y + Math.cos(a) * 4; fx.warn(u, v, 1.35, .9); c.later(.9, () => { fx.burst(u, .6, v, c.col, 14, { up: 7 }); if (Math.hypot(p.x - u, p.z - v) < 1.35 + p.r) { hurt(m.dmg * 1.1, c.el, m); p.chillT = 1.5; } }); } fx.warn(x, y, 3, 1.8); c.later(1.8, () => { boom(x, y, 3, c); if (Math.hypot(p.x - x, p.z - y) < 3 + p.r) hurt(m.dmg * 2, c.el, m); }); }
+  };
+  const boom = (x, y, r, c) => { fx.ring(x, y, r, c.col); fx.burst(x, .4, y, c.col, 60, { speed: 10, up: 9 }); fx.kick(.8); fx.scorch(x, y, r); G.emit('sfx', 'boom'); };
+  const inLine = (p, x, y, a, len, w) => { const dx = p.x - x, dz = p.z - y, al = dx * Math.sin(a) + dz * Math.cos(a); return al > -.5 && al < len && Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < w / 2 + p.r * .7; };
+  g.moves = Object.keys(MOVES);
+  g.bossMove = (m, mv) => { const rei = m.K.id === 'rei', tok = m.tok || 0; m.lastMv = mv; MOVES[mv](m, { ph: m.phase || 0, el: rei ? 'gelo' : 'fogo', col: rei ? 0x7fd0ff : 0xff7a2a, later: (t, f) => later(t, () => { if (alive(m) && (m.tok || 0) === tok && g.p.life > 0) f(); }) }); };
   const bossThink = (m, d, sp, dt) => {
-    const p = g.p, z = g.z, rage = m.hp < m.max * .4; m.spec -= dt * (rage ? 1.5 : 1);
+    const p = g.p, z = g.z, ph = G.BOSS_PHASES.filter(f => m.hp < m.max * f).length;
+    if (m.guard > 0) m.guard -= dt;
+    if (ph > (m.phase || 0)) { m.phase = ph; m.broken = m.stag = 0; m.guard = 1.2; m.tok = (m.tok || 0) + 1; m.dash = null; m.chain = false; m.spec = .5; m.fresh = G.pick(m.K.moves[ph]); fx.ring(m.x, m.z, 8, m.K.color, .8); fx.sphere(m.x, 1.4, m.z, 2.6, m.K.color, 1.1); fx.burst(m.x, 1.5, m.z, m.K.color, 90, { speed: 9, up: 9 }); fx.kick(.7); g.text(m.x, 4, m.z, ph > 1 ? 'Desespero' : 'Fúria', '#ff9a6a', 24, 1.4); G.emit('sfx', 'horn'); strike(m, null, 1.1, 'shout', .5); return; }
+    if (m.broken > 0) { m.broken -= dt; m.ang += Math.sin(m.t * 9) * dt * .8; return; }
+    m.spec -= dt;
     if (m.dash) { m.dash.t -= dt; G.moveCircle(z.map, m, m.dash.x * 26 * dt, m.dash.z * 26 * dt); fx.burst(m.x, .5, m.z, 0xff6a2a, 4, { speed: 3 }); if (!m.dash.hit && D2(m, p) < m.r + p.r + .4) { m.dash.hit = true; hurt(m.dmg * 1.5, 'fis', m); } if (m.dash.t <= 0) m.dash = null; return; }
     if (m.atk) return;
-    if (m.spec <= 0) {
-      m.spec = G.rand(2.6, 3.8); let mv = G.pick(m.K.moves); if (mv === 'adds' && z.mons.filter(o => o.sum && alive(o)).length > 5) mv = m.K.moves[0]; const el = m.K.id === 'rei' ? 'gelo' : 'fogo', col = m.K.id === 'rei' ? 0x7fd0ff : 0xff7a2a;
-      if (mv === 'slam') { const x = p.x, y = p.z; m.ang = Math.atan2(x - m.x, y - m.z); fx.warn(x, y, 4.2, 1.05); const far = d > 5, sx = m.x, sz = m.z; strike(m, () => { if (far) { const f = G.nearestFloor(z.map, x - Math.sin(m.ang) * 2, y - Math.cos(m.ang) * 2); if (f) { m.x = f[0]; m.z = f[1]; } } fx.ring(x, y, 4.2, col); fx.burst(x, .4, y, col, 60, { speed: 10, up: 9 }); fx.kick(.8); fx.scorch(x, y, 4); G.emit('sfx', 'boom'); if (Math.hypot(p.x - x, p.z - y) < 4.2 + p.r) hurt(m.dmg * 2.2, 'fis', m); }, 1.25, 'slam', .84); }
-      else if (mv === 'charge') { const a = m.ang = Math.atan2(p.x - m.x, p.z - m.z); fx.warnLine(m.x, m.z, a, 14, 2.6, .85); strike(m, () => { m.dash = { t: .52, x: Math.sin(a), z: Math.cos(a) }; }, .87, 'shout', .97); }
-      else if (mv === 'adds') { strike(m, () => { for (let i = 0; i < 4; i++) { const s = g.spawn(G.pick(['carnical', 'esqueleto']), m.x + G.rand(-4, 4), m.z + G.rand(-4, 4), { awake: true }); s.sum = true; s.weight = 0; fx.burst(s.x, .5, s.z, 0xff7a2a, 16); } }, .8, 'shout'); }
-      else if (mv === 'nova') { strike(m, () => { for (let w = 0; w < (rage ? 3 : 2); w++) later(w * .45, () => { if (!alive(m)) return; for (let i = 0; i < 16; i++) foeShot(m, i * .3927 + w * .196, { el, color: col, speed: 8, size: 1.2, dmg: m.dmg * .8 }); fx.ring(m.x, m.z, 3, col); G.emit('sfx', 'cast_' + el); }); }, .9, 'shout', .6); }
-      else if (mv === 'meteors') { strike(m, () => { for (let i = 0; i < (rage ? 10 : 7); i++) { const x = p.x + (i ? G.rand(-7, 7) : 0), y = p.z + (i ? G.rand(-7, 7) : 0), t = 1.1 + i * .16; fx.warn(x, y, 2.5, t); meteor(x, y, 2.5, null, 1, t, m.dmg * 1.4); } }, .8, 'shout', .4); }
-      else if (mv === 'beam') { strike(m, () => { for (let i = 0; i < (rage ? 3 : 2); i++) beam(m.x + G.rand(-5, 5), m.z + G.rand(-5, 5), 9, m.dmg * .6, 6); }, .7, 'cast'); }
-      return;
+    if (m.spec <= 0) { // nunca o mesmo golpe duas vezes seguidas; nas fases seguintes às vezes encadeia dois
+      const pool = m.K.moves.slice(0, (m.phase || 0) + 1).flat().filter(v => v !== m.lastMv && !(v === 'adds' && z.mons.filter(o => o.sum && alive(o)).length > 3)), mv = m.fresh || G.pick(pool); m.fresh = null;
+      m.chain = !m.chain && (m.phase || 0) > 0 && Math.random() < .3 + .15 * m.phase; m.spec = m.chain ? .5 : G.rand(1.9, 3) - .2 * (m.phase || 0); return g.bossMove(m, mv);
     }
-    if (d < 2.6 + m.r) { m.ang = Math.atan2(p.x - m.x, p.z - m.z); if (m.cd <= 0) { m.cd = 1.5; const a = m.ang; strike(m, () => { fx.slash(m.x, m.z, a, 4.4, 2.2, 0xff8a5a, 1.4); const q = Math.abs(((Math.atan2(p.x - m.x, p.z - m.z) - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (D2(m, p) < 4.6 && q < 1.2) hurt(m.dmg, 'fis', m); }, .85, 'swing', .5); } } else follow(m, sp * (rage ? 1.3 : 1), dt);
+    if (d < 2.6 + m.r) { m.ang = Math.atan2(p.x - m.x, p.z - m.z); if (m.cd <= 0) { m.cd = 1.5; const a = m.ang; strike(m, () => { fx.slash(m.x, m.z, a, 4.4, 2.2, 0xff8a5a, 1.4); if (D2(m, p) < 4.6 && angOff(p.x - m.x, p.z - m.z, a) < 1.2) hurt(m.dmg, 'fis', m); }, .85, 'swing', .5); } } else follow(m, sp * (1 + .15 * (m.phase || 0)), dt);
   };
 
   // ------------------------------------------------------------ projéteis e zonas

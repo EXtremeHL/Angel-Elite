@@ -51,7 +51,7 @@
     if (rarity === 'conjunto') {
       // own(set) diz que lugares já tens: o saque puxa para o conjunto começado e para as peças em falta
       const own = G.ownedPieces ? G.ownedPieces() : {}, has = (s, k) => own[s] && own[s].has(k);
-      set = set || G.weighted(Object.values(G.SETS).filter(s => s.cls === cls), s => 1 + (own[s.id] ? own[s.id].size : 0)).id;
+      set = set || G.weighted(Object.values(G.SETS).filter(s => s.cls === cls), s => { const n = own[s.id] ? own[s.id].size : 0; return n < 6 ? 1 + n : 1.5; }).id; // um conjunto já completo deixa de puxar, para o outro ter vez
       slot = slot || G.weighted(Object.keys(G.SETS[set].pieces), k => has(set, k) ? 1 : 3);
     }
     slot = slot || G.weighted(Object.keys(G.SLOTS), s => s === 'arma' ? 1.6 : s === 'anel' ? 1.4 : 1);

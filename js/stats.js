@@ -5,7 +5,7 @@
       v: 1, name, cls, hardcore: !!hardcore, level: 1, xp: 0, gold: 60, shards: 0, maxTier: 1, kills: 0, deaths: 0, played: 0,
       equip: {}, bag: Array(50).fill(null), stash: Array(100).fill(null), passives: [], bonusPoints: 0,
       skills: {}, bar: [...G.CLASSES[cls].start], supports: ['brutal', 'impeto'],
-      orbs: { transmuta: 3, amplia: 2, alquimia: 1 }, gems: { gemaHab: 0, gemaSup: 1 }, relics: [], relicOn: {}, bestTimes: {}
+      orbs: { transmuta: 3, amplia: 2, alquimia: 1 }, gems: { gemaHab: 0, gemaSup: 1 }, relics: [], relicOn: {}, bestTimes: {}, legacy: { set: null, n: 0 }
     };
     for (const s of G.classSkills(cls)) h.skills[s.id] = { lvl: 1, sockets: 2, sup: [] };
     h.equip.arma = G.makeItem({ ilvl: 1, cls, slot: 'arma', rarity: 'normal' });
@@ -84,9 +84,36 @@
     const avgRes = (S.res.fogo + S.res.gelo + S.res.raio) / 300;
     S.toughness = (S.life + S.es) / (1 - S.mitig * .7) / (1 - S.dodge * .8) / (1 - avgRes * .5) / S.taken;
     const bar = hero.bar.filter(k => k && G.SKILLS[k].mult);
-    S.dps = Math.max(1, ...bar.map(k => S.info[k].dps));
+    S.dps = Math.max(1, rotation(S, bar.map(k => S.info[k])));
     S.best = bar.sort((x, y) => S.info[y].dps - S.info[x].dps)[0];
     return S;
+  };
+
+  G.sentryBonus = F => F.has('pred6') ? .7 : F.has('pred2') ? .15 : 0;
+
+  // Põe habilidades numa barra sem tirar as que o equipamento pede nem a que gera recurso.
+  G.fitBar = (hero, skills, keep = []) => {
+    const b = [...hero.bar], safe = new Set([...skills, ...keep]);
+    for (const id of skills) {
+      if (b.includes(id) || !G.skillUnlocked(hero, id)) continue; let n = b.indexOf(null);
+      if (n < 0) for (let i = 5; i >= 0; i--) if (!safe.has(b[i]) && !(G.SKILLS[b[i]].gain && !G.SKILLS[b[i]].cd)) { n = i; break; }
+      b[n < 0 ? 5 : n] = id;
+    }
+    return b;
+  };
+  // Uma nota só para comparar equipamentos: o dano pesa mais do que a resistência.
+  G.score = S => Math.log(S.dps) + .6 * Math.log(S.toughness);
+  // O que acontece se vestires todas as peças que tens de um conjunto, e se o completares.
+  G.setPlan = (hero, id, stash) => { // stash: conta também com o baú
+    const st = G.SETS[id], best = {}; if (!st || st.cls !== hero.cls) return null;
+    const see = (it, ref) => { if (it && it.set === id && (!best[it.slot] || it.ilvl > best[it.slot].it.ilvl)) best[it.slot] = { it, ref }; };
+    for (const e of G.EQUIP) see(hero.equip[e], 'e:' + e); hero.bag.forEach((it, i) => see(it, 'b:' + i)); if (stash) hero.stash.forEach((it, i) => see(it, 's:' + i));
+    const n = Object.keys(best).length; if (!n) return null;
+    const equip = { ...hero.equip }; for (const s in best) equip[s] = best[s].it;
+    const keep = Object.keys(G.compute(hero, equip).skillSrc), bar = G.fitBar(hero, st.skills, keep), as = { ...hero, bar }, full = { ...equip };
+    // as peças em falta contam só pelo bónus: ficam com os números do que lá está agora
+    for (const s in st.pieces) if (!best[s]) full[s] = { affixes: [], slot: s, ...hero.equip[s], set: id, legend: null };
+    return { id, n, best, bar, worn: Object.values(best).every(b => b.ref[0] === 'e'), now: G.compute(as, equip), full: G.compute(as, full) };
   };
 
   // Quantas vezes, em média, um uso acerta num grupo pequeno. Só serve para comparar números na ficha.
@@ -119,10 +146,21 @@
     r.dps = per / Math.max(r.time, r.cd || 0);
     // Predador: o dano vem das Sentinelas em campo, por isso a ficha conta com elas se estiverem na barra.
     const sent = PRED.includes(id) && S.hero.bar.includes('sentinela') ? (S.flags.has('pred2') ? 4 : 2) : 0;
-    r.gearShown = r.gear * (S.flags.has('pred6') ? 1 + .7 * sent : 1);
+    r.gearShown = r.gear * (1 + G.sentryBonus(S.flags) * sent);
     r.dps *= r.gearShown / r.gear * (S.flags.has('pred4') ? 1 + .36 * sent : 1);
+    r.per = r.dps * Math.max(r.time, r.cd || 0);
     return r;
   }
+
+  // Dano por segundo da barra inteira: o que tem recarga sai sempre que está pronto, se render mais do que o
+  // melhor gasto sem recarga, que enche o resto do tempo. Junta ainda o que os conjuntos lançam de graça.
+  const rotation = (S, on) => {
+    const spam = Math.max(0, ...on.filter(I => !I.cd).map(I => I.dps)), F = S.flags, has = id => on.some(I => I.id === id); let sum = 0, left = 1;
+    for (const I of on.filter(I => I.cd && I.per / I.time > spam).sort((a, b) => b.per / b.time - a.per / a.time)) { const n = Math.min(left / I.time, 1 / Math.max(I.cd, I.time)); sum += n * I.per; left -= n * I.time; }
+    if (F.has('mont2') && has('salto')) sum += S.info.terramoto.per / Math.max(1, S.info.salto.cd);
+    if (F.has('com2')) sum += S.info.meteoro.per / 3 * new Set(on.filter(I => I.K.mult && I.id !== 'meteoro' && I.elem !== 'fis').map(I => I.elem)).size;
+    return sum + left * spam;
+  };
 
   // O que o equipamento pede e a barra não tem: é isto que a interface avisa.
   G.demands = (S, hero) => {

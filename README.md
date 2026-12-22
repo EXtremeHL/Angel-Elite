@@ -34,6 +34,13 @@ Liga-o e carrega num botão qualquer: o jogo muda de modo sozinho e volta ao rat
 
 Sem apontar, as habilidades vão para o inimigo mais próximo. Os botões, a zona morta, a vibração e os símbolos mudam-se em Opções › Comando.
 
+## Conjuntos e guardiões
+
+- **Legado:** no nível 8 escolhes um dos dois conjuntos da tua classe. As peças chegam nos níveis 8, 11, 14, 16, 18 e 20, começando pelos lugares que te faltam, e crescem contigo até ao nível 20. Os níveis estão em `G.LEGACY`.
+- **Bónus:** os de 2 e 4 peças já dão dano. O total com 6 é quase o mesmo de antes (o Véu do Inverno, por exemplo, multiplica por 7).
+- **Vestir:** o inventário mostra quanto ganhas com as peças que tens e com o conjunto completo. Um botão veste-as todas e põe as habilidades na barra. No Santuário conta também com o baú.
+- **Guardiões:** têm três fases, a 100%, 65% e 30% da Vida, e cada uma junta golpes novos. A barra amarela enche com o dano que causas, mais depressa enquanto preparam um golpe. Cheia, atordoa-os e sofrem 50% mais dano.
+
 ## Código
 
 São scripts normais, carregados por ordem em `index.html`, que partilham o objeto `G`.
@@ -55,6 +62,8 @@ Para acrescentar um lendário ou conjunto, junta-o a `LEGENDS` ou `SETS` em `dat
 node tests/logic.test.js           # regras, itens, árvore e curva de dificuldade
 node tests/sets.js                 # os seis conjuntos completos em combate
 node tests/input.js                # rato, teclado, gravação e morte
+node tests/conjuntos.js            # Legado e botão de vestir, com rato, comando e toque
+node tests/guardioes.js            # cada golpe acerta em quem fica parado e deixa fugir quem reage
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```

@@ -31,6 +31,10 @@
   F.scorch = (x, z, r) => { const [o, m] = flat(discG, 0x050302, .5, false); o.position.set(x, .03 + Math.random() * .015, z); o.scale.setScalar(r); o.renderOrder = 1; F.add(o, 7, p => { m.opacity = .5 * (1 - p); }, [m]); };
   // aviso de ataque inimigo: enche até ao momento do impacto
   F.warn = (x, z, r, time, color = 0xff2a14) => { const g = new THREE.Group(), [a, ma] = flat(discG, color, .28, false), [b, mb] = flat(thinG, color, .9); g.add(a, b); b.scale.setScalar(r); g.position.set(x, .08, z); return F.add(g, time, p => { a.scale.setScalar(Math.max(.01, r * p)); ma.opacity = .2 + p * .22; }, [ma, mb]); };
+  // sector à frente (arc em radianos) e coroa com o centro seguro
+  F.warnCone = (x, z, ang, r, arc, time) => shape(new THREE.CircleGeometry(1, 36, -Math.PI / 2 - arc / 2, arc), x, z, ang, r, time);
+  F.warnRing = (x, z, r0, r1, time) => shape(new THREE.RingGeometry(r0 / r1, 1, 48), x, z, 0, r1, time);
+  const shape = (geo, x, z, ang, r, time) => { const [o, m] = flat(geo, 0xff2a14, .2, false), h = new THREE.Group(); h.add(o); h.position.set(x, .08, z); h.rotation.y = ang; h.scale.setScalar(r); return F.add(h, time, p => { m.opacity = .16 + p * .34; }, [m, geo]); };
   F.warnLine = (x, z, ang, len, w, time) => { const pg = new THREE.PlaneGeometry(w, len); pg.translate(0, -len / 2, 0); const [o, m] = flat(pg, 0xff2a14, .3, false); const h = new THREE.Group(); h.add(o); h.position.set(x, .08, z); h.rotation.y = ang; return F.add(h, time, p => { m.opacity = .15 + p * .3; }, [m, pg]); };
   // zona no chão que dura: um disco e um aro que pulsam
   F.zone = (x, z, r, color, time) => { const g = new THREE.Group(), [a, ma] = flat(discG, color, .2), [b, mb] = flat(thinG, color, .7); a.scale.setScalar(r); b.scale.setScalar(r); g.add(a, b); g.position.set(x, .07, z); return F.add(g, time, (p, dt, t) => { const f = Math.min(1, (1 - p) * 6, p * 20 + .2); ma.opacity = (.17 + Math.sin(t * 9) * .05) * f; mb.opacity = .6 * f; }, [ma, mb]); };
