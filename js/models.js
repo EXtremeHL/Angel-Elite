@@ -1,5 +1,4 @@
-// Bonecos e adereços feitos de primitivas. Cada parte móvel é uma só malha com cor por vértice,
-// para que um ecrã cheio de esqueletos custe poucas chamadas de desenho.
+// Adereços feitos de primitivas, fábrica de bonecos e animação. As formas dos bonecos estão em heroes.js e monsters.js.
 (() => {
   const V = new THREE.Vector3(), E = new THREE.Euler(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3();
   const prim = {
@@ -20,102 +19,65 @@
     out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); out.computeVertexNormals();
     return out;
   };
-  const cache = {};
-  const geo = (key, f) => cache[key] || (cache[key] = f());
-
-  // Todos olham para +z. body gira na anca (y=0 da parte), braços nos ombros, pernas na anca.
-  const DEF = {
-    guerreiro: t => ({ hip: 1.0, sh: [.62, .78], legX: .24,
-      body: [['box', [.86, .8, .52], [0, .42, 0], t.main], ['box', [.92, .3, .58], [0, .74, 0], t.trim], ['cyl', [.46, .56, .42, 8], [0, -.08, 0], 0x3a2618], ['box', [.95, .14, .6], [0, .1, 0], 0x6b4a22], ['box', [.2, .18, .08], [0, .1, .31], 0xd0a54a],
-        ['ball', [.4], [-.6, .84, 0], t.trim, 0, [1.1, .8, 1.1]], ['ball', [.4], [.6, .84, 0], t.trim, 0, [1.1, .8, 1.1]], ['cone', [.09, .34, 5], [-.76, 1.12, 0], 0xd8cdb4, [0, 0, .5]], ['cone', [.09, .34, 5], [.76, 1.12, 0], 0xd8cdb4, [0, 0, -.5]],
-        ['ball', [.27], [0, 1.2, .04], 0xc08a64], ['half', [.32], [0, 1.24, 0], 0x7d7f86], ['box', [.07, .3, .07], [0, 1.2, .3], 0x7d7f86], ['cone', [.09, .5, 6], [-.36, 1.45, 0], 0xe6dcc2, [0, 0, .75]], ['cone', [.09, .5, 6], [.36, 1.45, 0], 0xe6dcc2, [0, 0, -.75]],
-        ['cone', [.2, .42, 6], [0, .98, .22], 0x6b2f16, [Math.PI, 0, 0]], ['box', [.8, 1.05, .08], [0, .22, -.36], t.cloth, [.12, 0, 0]]],
-      arm: [['cyl', [.15, .13, .5], [0, -.22, 0], 0xc08a64], ['cyl', [.17, .15, .3], [0, -.52, .02], 0x5a4030], ['ball', [.14], [0, -.7, .04], 0xb07a56]],
-      leg: [['cyl', [.19, .15, .5], [0, -.25, 0], 0x4a382a], ['cyl', [.18, .2, .42], [0, -.7, 0], 0x2e2119], ['box', [.26, .16, .44], [0, -.92, .08], 0x2a1d15]],
-      weapon: [['cyl', [.045, .05, 1.9], [0, -.72, .55], 0x5b3d22, [Math.PI / 2, 0, 0]], ['box', [.1, .3, .28], [0, -.72, 1.32], 0x4c4e55], ['cyl', [.5, .5, .06, 9], [0, -.5, 1.34], 0xaeb4bd, [0, 0, Math.PI / 2], [1, 1, .8]], ['cone', [.1, .34, 5], [0, -.72, 1.66], 0xaeb4bd, [Math.PI / 2, 0, 0]]],
-      glow: ['cyl', [.52, .52, .02, 9], [0, -.5, 1.34], 0xffffff, [0, 0, Math.PI / 2], [1, 1, .82]],
-      off: [['cyl', [.55, .5, .1, 8], [-.16, -.5, .1], t.trim, [0, 0, Math.PI / 2]], ['ball', [.16], [-.26, -.5, .1], 0xd0a54a], ['torus', [.5, .05, 8], [-.18, -.5, .1], 0x777a80, [0, Math.PI / 2, 0]]] }),
-    feiticeira: t => ({ hip: .95, sh: [.4, .68], legX: .14,
-      body: [['cone', [.66, 1.35, 9], [0, -.26, 0], t.main], ['cyl', [.3, .36, .5, 8], [0, .48, 0], t.trim], ['torus', [.36, .05, 10], [0, .22, 0], 0xd0a54a, [Math.PI / 2, 0, 0]], ['box', [.18, .95, .06], [0, -.22, .46], t.trim, [-.42, 0, 0]],
-        ['ball', [.23], [0, .98, .05], 0xe8c4a4], ['half', [.34, 2], [0, .98, -.06], t.cloth], ['cone', [.3, .5, 8], [0, 1.24, -.16], t.cloth, [-.6, 0, 0]], ['box', [.12, .5, .08], [-.2, .74, .16], 0x3a2430], ['box', [.12, .5, .08], [.2, .74, .16], 0x3a2430],
-        ['ball', [.2], [-.38, .7, 0], t.trim], ['ball', [.2], [.38, .7, 0], t.trim], ['box', [.62, 1.3, .06], [0, .02, -.4], t.cloth, [.2, 0, 0]]],
-      arm: [['cyl', [.1, .17, .52], [0, -.24, 0], t.main], ['cyl', [.17, .2, .08], [0, -.48, 0], t.trim], ['ball', [.1], [0, -.56, .02], 0xe8c4a4]],
-      leg: [['cyl', [.1, .1, .8], [0, -.5, 0], 0x2a2030], ['box', [.18, .12, .34], [0, -.9, .06], 0x2a2030]],
-      weapon: [['cyl', [.04, .05, 2.3], [0, -.4, .08], 0x4b3322], ['torus', [.2, .045, 9, 4.6], [0, .9, .08], 0xc79a3e, [0, 0, -.7]]],
-      glow: ['oct', [.15], [0, .92, .08], 0xffffff], off: [['ball', [.19], [0, -.52, .26], 0x7fd0ff]] }),
-    cacadora: t => ({ hip: 1.0, sh: [.4, .72], legX: .17,
-      body: [['box', [.56, .66, .36], [0, .42, 0], t.main], ['box', [.62, .14, .42], [0, .1, 0], 0x4a3018], ['box', [.12, .8, .06], [0, .4, .2], 0x6b4a22, [0, 0, .7]], ['cyl', [.3, .42, .3, 7], [0, -.08, 0], t.trim],
-        ['ball', [.21], [0, .98, .05], 0xd8ae8a], ['half', [.31, 2], [0, .99, -.03], t.cloth], ['cone', [.28, .46, 7], [0, 1.2, -.16], t.cloth, [-.8, 0, 0]], ['box', [.3, .12, .06], [0, .9, .22], t.trim],
-        ['ball', [.18], [-.36, .74, 0], t.trim], ['ball', [.18], [.36, .74, 0], t.trim], ['box', [.6, 1.25, .06], [0, .1, -.32], t.cloth, [.16, 0, 0]],
-        ['cyl', [.13, .1, .8], [.16, .56, -.34], 0x5b3a1c, [0, 0, -.45]], ['cone', [.05, .2, 4], [.36, 1.02, -.34], 0xe8e0cc, [0, 0, -.45]], ['cone', [.05, .2, 4], [.28, 1.06, -.38], 0xc04a2a, [0, 0, -.45]]],
-      arm: [['cyl', [.1, .1, .46], [0, -.22, 0], t.main], ['cyl', [.12, .11, .26], [0, -.46, 0], 0x4a3018], ['ball', [.09], [0, -.62, .02], 0xd8ae8a]],
-      leg: [['cyl', [.15, .12, .5], [0, -.25, 0], 0x3a3026], ['cyl', [.14, .13, .44], [0, -.68, 0], 0x4a3018], ['box', [.2, .13, .38], [0, -.93, .07], 0x3a2614]],
-      weapon: [], glow: ['box', [.02, .02, .02], [0, -.6, .1], 0xffffff],
-      off: [['torus', [.78, .045, 10, 2.5], [0, -.6, -.5], 0x8a5a2a, [0, Math.PI / 2, 1.9 - Math.PI]], ['cyl', [.012, .012, 1.46, 4], [0, -.6, -.26], 0xe8e4d8]], offGlow: ['torus', [.8, .02, 10, 2.3], [0, -.6, -.5], 0xffffff, [0, Math.PI / 2, 2 - Math.PI]] })
-  };
-  const bone = 0xd9cfb6;
-  const skel = (extra = []) => [['cyl', [.05, .07, .7], [0, .3, 0], bone], ['box', [.5, .07, .3], [0, .3, 0], bone], ['box', [.56, .07, .34], [0, .44, 0], bone], ['box', [.6, .07, .34], [0, .58, 0], bone], ['box', [.36, .16, .26], [0, -.02, 0], 0xb8ab8c], ['ball', [.24], [0, .96, .04], bone], ['box', [.24, .12, .22], [0, .77, .1], bone], ['box', [.08, .09, .04], [-.09, .98, .25], 0x160c0a], ['box', [.08, .09, .04], [.09, .98, .25], 0x160c0a], ...extra];
-  const boneArm = [['cyl', [.06, .05, .4], [0, -.2, 0], bone], ['cyl', [.05, .05, .4], [0, -.55, .03], bone]], boneLeg = [['cyl', [.07, .06, .45], [0, -.24, 0], bone], ['cyl', [.06, .05, .45], [0, -.68, 0], bone], ['box', [.14, .08, .3], [0, -.91, .07], bone]];
-  const eyes = (y, z, x = .09, s = .05) => [['ball', [s, 0], [-x, y, z], 0xffffff], ['ball', [s, 0], [x, y, z], 0xffffff]];
-  const MON = {
-    esqueleto: { hip: .95, sh: [.38, .62], legX: .15, eye: 0xff5a2a, body: skel([['ball', [.17], [-.38, .66, 0], 0x5a4632], ['half', [.27], [0, 1.02, .02], 0x5c5148]]), arm: boneArm, leg: boneLeg, weapon: [['box', [.07, .06, 1.1], [0, -.74, .6], 0x8d8a80], ['box', [.3, .08, .07], [0, -.74, .1], 0x5a4632]], glow: eyes(.98, .27) },
-    arqueiro: { hip: .95, sh: [.36, .62], legX: .15, eye: 0xffb02a, body: skel([['half', [.3, 2], [0, .98, -.02], 0x4a2f22], ['box', [.52, .9, .05], [0, .16, -.24], 0x4a2f22, [.15, 0, 0]]]), arm: boneArm, leg: boneLeg, weapon: [], off: [['torus', [.6, .04, 9, 2.4], [0, -.7, -.3], 0x6b4a2a, [0, Math.PI / 2, 1.95 - Math.PI]]], glow: eyes(.98, .27) },
-    carnical: { hip: .7, sh: [.34, .4], legX: .2, eye: 0xd8ff4a, lean: .75, body: [['box', [.56, .8, .42], [0, .3, 0], 0x6b4a44], ['ball', [.3], [0, .5, -.1], 0x5a3a38], ['ball', [.22], [0, .78, .22], 0x7a5850], ['box', [.22, .1, .26], [0, .68, .34], 0x4a2a28], ['cone', [.05, .2, 4], [-.14, .4, -.34], bone, [-1.2, 0, 0]], ['cone', [.05, .2, 4], [0, .56, -.36], bone, [-1.2, 0, 0]], ['cone', [.05, .2, 4], [.14, .4, -.34], bone, [-1.2, 0, 0]]], arm: [['cyl', [.1, .07, .55], [0, -.26, 0], 0x6b4a44], ['cyl', [.07, .06, .4], [0, -.66, .08], 0x5a3a38], ['cone', [.04, .26, 4], [-.05, -.94, .12], bone, [Math.PI, 0, 0]], ['cone', [.04, .26, 4], [.05, -.94, .12], bone, [Math.PI, 0, 0]]], leg: [['cyl', [.13, .08, .4], [0, -.2, 0], 0x5a3a38], ['cyl', [.07, .06, .36], [0, -.52, -.04], 0x6b4a44]], glow: eyes(.84, .4, .08, .045) },
-    brutamontes: { hip: 1.15, sh: [.95, .95], legX: .4, eye: 0xff3a1a, body: [['ball', [.88], [0, .4, .1], 0x7a5a48, 0, [1.05, .95, .95]], ['ball', [.62], [0, 1.0, 0], 0x6a4a3c, 0, [1.5, .8, 1]], ['ball', [.3], [0, 1.4, .32], 0x8a6a56], ['box', [.34, .14, .2], [0, 1.26, .52], 0x3a2420], ['box', [1.9, .22, 1.5], [0, -.16, .06], 0x3a2a1c], ['ball', [.4], [-.95, 1.14, 0], 0x55585e], ['cone', [.14, .5, 5], [-1.12, 1.48, 0], 0x8d9096, [0, 0, .4]], ['cone', [.1, .3, 5], [-.16, 1.2, .62], bone], ['cone', [.1, .3, 5], [.16, 1.2, .62], bone]], arm: [['cyl', [.26, .22, .7], [0, -.32, 0], 0x7a5a48], ['cyl', [.3, .24, .6], [0, -.88, .06], 0x6a4a3c], ['ball', [.26], [0, -1.2, .08], 0x7a5a48]], leg: [['cyl', [.32, .26, .6], [0, -.3, 0], 0x5a4034], ['cyl', [.26, .3, .5], [0, -.8, 0], 0x4a342a], ['box', [.44, .18, .6], [0, -1.05, .1], 0x3a2820]], weapon: [['cyl', [.26, .1, 1.7, 7], [0, -1.2, .85], 0x4c3420, [Math.PI / 2, 0, 0]], ['cone', [.08, .3, 4], [.26, -1.2, 1.4], 0x9a9da2, [0, 0, -1.57]], ['cone', [.08, .3, 4], [-.26, -1.2, 1.5], 0x9a9da2, [0, 0, 1.57]], ['cone', [.08, .3, 4], [0, -.94, 1.45], 0x9a9da2]], glow: eyes(1.46, .58, .1, .05) },
-    xama: { hip: .95, sh: [.4, .62], legX: .12, eye: 0xff7a1a, body: [['cone', [.62, 1.3, 7], [0, -.25, 0], 0x5a2a20], ['cyl', [.28, .36, .5, 7], [0, .44, 0], 0x7a3a24], ['ball', [.25], [0, .94, .05], bone], ['box', [.2, .12, .2], [0, .76, .14], bone], ['cone', [.08, .6, 5], [-.26, 1.24, 0], 0x4a3424, [0, 0, .6]], ['cone', [.08, .6, 5], [.26, 1.24, 0], 0x4a3424, [0, 0, -.6]], ['torus', [.32, .06, 9], [0, .68, 0], 0xc9b48a, [Math.PI / 2, 0, 0]]], arm: [['cyl', [.09, .15, .5], [0, -.24, 0], 0x5a2a20], ['ball', [.09], [0, -.54, 0], bone]], leg: [['cyl', [.08, .08, .8], [0, -.5, 0], 0x2a1a16]], weapon: [['cyl', [.04, .05, 1.9], [0, -.36, .06], 0x4a3424], ['ball', [.17], [0, .68, .06], bone]], glow: [...eyes(.96, .27), ['ball', [.1, 0], [0, .86, .06], 0xffffff]] },
-    inchado: { hip: .75, sh: [.72, .62], legX: .28, eye: 0xb8ff3a, body: [['ball', [.78], [0, .42, 0], 0x7d7a4a, 0, [1.05, 1, 1]], ['ball', [.24], [0, 1.2, .22], 0x8a8658], ['ball', [.24], [-.42, .72, .42], 0xa8b04a], ['ball', [.2], [.46, .4, .52], 0xa8b04a], ['ball', [.18], [.1, .82, .58], 0xb8c04a], ['ball', [.22], [.4, .8, -.4], 0xa8b04a]], arm: [['cyl', [.13, .1, .6], [0, -.3, 0], 0x7d7a4a], ['ball', [.12], [0, -.66, 0], 0x6a6840]], leg: [['cyl', [.19, .15, .6], [0, -.36, 0], 0x5e5c38], ['box', [.26, .12, .36], [0, -.68, .06], 0x4e4c2e]], glow: [...eyes(1.24, .42, .08, .045), ['ball', [.1, 0], [-.44, .74, .62], 0xffffff], ['ball', [.08, 0], [.48, .42, .7], 0xffffff]] },
-    espectro: { hip: 1.05, sh: [.42, .6], legX: 0, eye: 0x9fe8ff, ghost: true, body: [['cone', [.5, 1.7, 7], [0, -.2, 0], 0x7fa8c0, [Math.PI, 0, 0]], ['ball', [.38], [0, .56, 0], 0x8fb8d0, 0, [1.15, .8, .8]], ['half', [.34, 2.1], [0, .98, 0], 0x5a7e98], ['cone', [.26, .5, 6], [0, 1.24, -.12], 0x5a7e98, [-.5, 0, 0]], ['ball', [.2], [0, .96, .1], 0x101820]], arm: [['cyl', [.07, .13, .7], [0, -.3, .06], 0x7fa8c0], ['cone', [.05, .34, 4], [0, -.76, .1], 0xc8e8f8, [Math.PI, 0, 0]]], leg: [], glow: eyes(.98, .3, .08, .05) },
-    carrasco: { hip: 1.2, sh: [.95, .95], legX: .36, eye: 0xff2a10, body: [['box', [1.4, 1.2, .8], [0, .5, 0], 0x7a5040], ['box', [1.5, .3, .9], [0, .02, 0], 0x2a1a14], ['box', [.9, 1, .1], [0, -.45, .42], 0x6a1410], ['cone', [.42, .95, 6], [0, 1.6, 0], 0x7a1a14], ['box', [.5, .1, .1], [0, 1.44, .3], 0x120606], ['ball', [.46], [-.92, 1.1, 0], 0x55585e], ['ball', [.46], [.92, 1.1, 0], 0x55585e], ['cone', [.12, .5, 5], [-1.1, 1.5, 0], 0x9a9da2, [0, 0, .4]], ['cone', [.12, .5, 5], [1.1, 1.5, 0], 0x9a9da2, [0, 0, -.4]], ['torus', [.6, .07, 10], [0, .5, .2], 0x44474c, [.3, 0, .8]]], arm: [['cyl', [.25, .22, .7], [0, -.32, 0], 0x7a5040], ['cyl', [.28, .22, .6], [0, -.86, .06], 0x33363b]], leg: [['cyl', [.3, .25, .6], [0, -.3, 0], 0x2e211b], ['cyl', [.26, .3, .56], [0, -.84, 0], 0x33363b], ['box', [.42, .18, .6], [0, -1.1, .1], 0x22252a]], weapon: [['cyl', [.07, .07, 2.8], [0, -1.1, .9], 0x3a2818, [Math.PI / 2, 0, 0]], ['cyl', [.85, .85, .08, 9], [0, -.75, 1.9], 0xa8adb5, [0, 0, Math.PI / 2], [1, 1, .8]]], glow: [...eyes(1.45, .36, .12, .06), ['cyl', [.87, .87, .02, 9], [0, -.75, 1.9], 0xffffff, [0, 0, Math.PI / 2], [1, 1, .82]]] },
-    matriarca: { hip: 1.4, sh: [.7, .9], legX: 0, eye: 0xff8a1a, body: [['cone', [1.25, 2.4, 9], [0, -.3, 0], 0x3a2420], ['cone', [.95, 1.7, 9], [0, .02, 0], 0x6a2c18], ['cyl', [.42, .55, .7, 8], [0, .75, 0], 0x4a2018], ['ball', [.34], [0, 1.46, .06], 0xb09a86], ['torus', [.55, .06, 12], [0, 1.6, -.14], 0xd08a2a], ['cone', [.09, .8, 5], [0, 2.2, -.14], 0xd08a2a], ['cone', [.09, .7, 5], [-.5, 2, -.14], 0xd08a2a, [0, 0, .6]], ['cone', [.09, .7, 5], [.5, 2, -.14], 0xd08a2a, [0, 0, -.6]], ['ball', [.3], [-.66, 1, 0], 0x6a2c18], ['ball', [.3], [.66, 1, 0], 0x6a2c18]], arm: [['cyl', [.13, .3, .9], [0, -.42, .04], 0x4a2018], ['cone', [.09, .5, 4], [0, -1.05, .08], 0x1c1210, [Math.PI, 0, 0]]], leg: [], weapon: [], glow: [...eyes(1.5, .36, .12, .06), ['oct', [.16], [0, .95, .5], 0xffffff], ['torus', [1.0, .035, 14], [0, -.75, 0], 0xffffff, [Math.PI / 2, 0, 0]]] },
-    rei: { hip: 1.3, sh: [.85, 1.0], legX: .32, eye: 0x8fe8ff, body: [['box', [1.2, 1.2, .7], [0, .5, 0], 0x5a7890], ['box', [1.3, .24, .8], [0, 0, 0], 0x2a3c4c], ['ball', [.3], [0, 1.45, .06], 0xc8d8e0], ['cone', [.2, .6, 5], [0, 1.16, .22], 0xe8f4fa, [Math.PI, 0, 0]], ['cyl', [.36, .32, .2, 8], [0, 1.66, 0], 0x9ab8c8], ...[0, 1, 2, 3, 4, 5].map(i => ['cone', [.07, .5, 4], [Math.cos(i * 1.047) * .32, 1.96, Math.sin(i * 1.047) * .32], 0xbfeaff]), ['oct', [.5], [-.88, 1.16, 0], 0x8fc8e8, 0, [.9, 1.3, .9]], ['oct', [.5], [.88, 1.16, 0], 0x8fc8e8, 0, [.9, 1.3, .9]], ['box', [1.5, 2.3, .1], [0, -.1, -.55], 0x24384a, [.18, 0, 0]]], arm: [['cyl', [.2, .18, .7], [0, -.32, 0], 0x5a7890], ['cyl', [.24, .18, .6], [0, -.86, .06], 0x8fc8e8]], leg: [['cyl', [.26, .22, .65], [0, -.32, 0], 0x2a3c4c], ['cyl', [.22, .26, .6], [0, -.92, 0], 0x5a7890], ['box', [.36, .16, .54], [0, -1.2, .1], 0x2a3c4c]], weapon: [['box', [.16, .1, 2.3], [0, -1.1, 1.3], 0x9adcf8], ['box', [.8, .14, .14], [0, -1.1, .2], 0x3a5468]], glow: [...eyes(1.5, .34, .11, .055), ['box', [.06, .13, 2.2], [0, -1.1, 1.32], 0xffffff]] }
-  };
-
-  const build = (key, D, { std, accent, shadow }) => {
-    const root = new THREE.Group(), g = { root }, Mat = std ? THREE.MeshStandardMaterial : THREE.MeshLambertMaterial;
-    const mat = new Mat(std ? { vertexColors: true, roughness: .62, metalness: .22 } : { vertexColors: true });
-    if (D.ghost) { mat.transparent = true; mat.opacity = .72; }
-    const glowMat = new THREE.MeshBasicMaterial({ color: accent || D.eye || 0xffffff });
-    const mesh = (k, parts, m = mat) => { const o = new THREE.Mesh(geo(key + k, () => G.merge(parts)), m); o.castShadow = shadow && m === mat; return o; };
-    const hip = new THREE.Group(); hip.position.y = D.hip; root.add(hip);
-    const body = mesh('b', D.body); hip.add(body); body.rotation.x = D.lean || 0;
-    const mk = (s) => { const p = new THREE.Group(); p.position.set(D.sh[0] * s, D.sh[1], 0); if (D.arm.length) p.add(mesh('a', D.arm)); body.add(p); return p; };
-    g.armL = mk(1); g.armR = mk(-1);
-    if (D.weapon && D.weapon.length) g.armR.add(mesh('w', D.weapon));
-    if (D.off) g.armL.add(mesh('o', D.off));
-    if (D.leg.length) for (const [n, s] of [['legL', 1], ['legR', -1]]) { const p = new THREE.Group(); p.position.set(D.legX * s, D.hip, 0); p.add(mesh('l', D.leg)); root.add(p); g[n] = p; }
-    if (D.glow) { const isEye = !!D.eye, gl = mesh('g', isEye ? D.glow : [D.glow], glowMat); (isEye ? body : g.armR).add(gl); }
-    if (D.offGlow) g.armL.add(mesh('og', [D.offGlow], glowMat));
-    return Object.assign(g, { hip, body, mat, glowMat, lean: D.lean || 0, hipY: D.hip, ghost: !D.leg.length });
-  };
+  // ------------------------------------------------------------ fábrica
+  // Heróis: uma forma por combinação de equipamento, guardando só as últimas. Inimigos: uma por espécie.
+  const old = new Map(), beasts = {};
   G.heroModel = (cls, look = {}) => {
-    const t = { main: look.main ?? G.CLASSES[cls].tint, trim: look.trim ?? 0x8f8a80, cloth: look.cloth ?? { guerreiro: 0x6e1f18, feiticeira: 0x27305f, cacadora: 0x2c3a26 }[cls] };
-    return build('h' + cls + t.main + '_' + t.trim + '_' + t.cloth, DEF[cls](t), { std: true, accent: look.glow || 0x998866, shadow: true });
+    const L = look, glow = L.glow || 0x998866, fino = G.opt.detalhe !== false, key = cls + fino + JSON.stringify(L); let q = old.get(key); if (q) old.delete(key); else q = G.HEROES[cls](L, glow); old.set(key, q);
+    while (old.size > 7) { const [k, v] = old.entries().next().value; old.delete(k); v.gone = true; if (!v.uses) v.g.dispose(); }
+    q.uses = (q.uses || 0) + 1; return pose(Object.assign(G.rigUp(q, { shadow: true, rim: .8 }), { q, kind: cls }));
   };
-  G.monsterModel = (id, shadow) => build('m' + id, MON[id], { shadow });
+  G.monsterModel = (id, shadow) => { const D = G.BEASTS[id], k = id + (G.opt.detalhe !== false), q = beasts[k] || (beasts[k] = D.make()); return pose(Object.assign(G.rigUp(q, { shadow, rim: D.rim ?? .45, ghost: D.ghost }), { kind: D.kind || 'hum', D })); };
+  G.disposeModel = g => { g.mat.dispose(); g.mesh.skeleton.dispose(); if (g.q && --g.q.uses === 0 && g.q.gone) g.q.g.dispose(); };
+  const pose = g => { for (const k of ['bracoL', 'bracoR']) g.b[k].rotation.order = 'YXZ'; g.T = Object.fromEntries(G.BONES.map(n => [n, [0, 0, 0]])); g.cape = [0, 0]; g.yaw = null; G.animate(g, { t: Math.random() * 9, act: -1 }, 9); return g; };
 
-  // Animação por cima das partes: andar, bater, girar, morrer.
+  // ------------------------------------------------------------ animação
+  // x negativo leva braços e pernas para a frente; x positivo inclina o tronco para a frente. No braço direito, z negativo afasta-o do corpo.
+  const L = G.lerp, c01 = v => Math.max(0, Math.min(1, v)), ez = v => { v = c01(v); return v * v * (3 - 2 * v); };
   G.animate = (g, o, dt) => { // o: {t, moving, act (0..1 ou -1), anim, speed}
-    const w = o.moving ? Math.sin(o.t * 9 * (o.speed || 1)) : 0, k = Math.min(1, dt * 16), to = (obj, ax, v) => { obj.rotation[ax] += (v - obj.rotation[ax]) * k; };
-    if (g.legL) { to(g.legL, 'x', w * .75); to(g.legR, 'x', -w * .75); }
-    let ax = -w * .5, bx = w * .5, bz = 0, by = 0, lean = g.lean + (o.moving ? .1 : 0), hop = g.ghost ? Math.sin(o.t * 2.4) * .12 : Math.abs(w) * .06, zR = 0, zL = 0;
-    if (o.act >= 0) {
-      const p = o.act, sw = p < .4 ? p / .4 : 1 - (p - .4) / .6;
+    const T = g.T, K = g.kind, D = g.D || {}, t = o.t, sp = o.speed || 1, mv = g.mv = (g.mv || 0) + ((o.moving ? 1 : 0) - (g.mv || 0)) * Math.min(1, dt * 10), f = t * 9 * sp, s = Math.sin(f), c = Math.cos(f), br = Math.sin(t * 1.7 + (g.hipY * 9)), p = o.act, fly = !!D.fly;
+    const set = (n, x, y, z) => { const q = T[n]; q[0] = x; q[1] = y || 0; q[2] = z || 0; }, add = (n, x, y, z) => { const q = T[n]; q[0] += x; q[1] += y || 0; q[2] += z || 0; }; let hop = 0, wr = .1, wl = 0, wry = 0, roll = 0, fast = 0, capa = 0;
+    for (const n in T) set(n, 0, 0, 0);
+    // ---- parado
+    const W = K === 'guerreiro', F = K === 'feiticeira', A = K === 'cacadora', st = D.stance ?? (W ? 1 : F ? .2 : .55), lean = D.lean || 0;
+    set('coxaL', -.2 * st, 0, .12 * st + (D.wide || 0)); set('canelaL', .3 * st); set('peL', -.1 * st); set('coxaR', .14 * st, 0, -.15 * st - (D.wide || 0)); set('canelaR', .16 * st); set('peR', -.3 * st); set('anca', 0, -.16 * st, 0); hop -= .035 * st;
+    set('espinha', .04 + lean * .5 + br * .012, .06 * st, 0); set('peito', .03 + lean * .5 + br * .018, .06 * st, 0); set('cabeca', -.02 - lean * .75 - br * .012, .05 * st, 0);
+    if (W) { set('bracoR', -.12 + br * .02, 0, -.3); set('anteR', -.62); set('bracoL', -.2 + br * .02, .1, .28); set('anteL', -.72, 0, 0); wr = .22; }
+    else if (F) { set('bracoR', -.42 + br * .02, .1, -.3); set('anteR', -.72); set('bracoL', -.22 + br * .03, -.1, .16); set('anteL', -1.05 + br * .04); wr = -.02; }
+    else if (A) { set('bracoR', .05 + br * .02, 0, -.2); set('anteR', -.42); set('bracoL', -.18 + br * .02, 0, .22); set('anteL', -.5); wl = .5; }
+    else { const h = D.arms ?? .35; set('bracoR', -h * .6 - lean + br * .03, 0, -.14 - (D.wide || 0) * .8); set('anteR', -h * 1.4 - .1); set('bracoL', -h * .5 - lean + br * .03, 0, .14 + (D.wide || 0) * .8); set('anteL', -h * 1.3 - .1); wr = D.wp ?? .1; wl = D.wl ?? 0; }
+    // ---- a correr
+    if (mv > .01 && !fly) {
+      const k = mv, run = K === 'hum' || D.beast ? .8 : 1, q = D.stride || 1, m = (n, x, y, z) => { const v = T[n]; v[0] = L(v[0], x, k); v[1] = L(v[1], y || 0, k); v[2] = L(v[2], z || 0, k); };
+      m('coxaL', -.12 - s * .78 * run * q, 0, .03 + (D.wide || 0) * .5); m('canelaL', .22 + .95 * run * Math.max(0, c) * q + .15 * Math.max(0, -s)); m('peL', -.1 + .4 * Math.max(0, -s) * q - .25 * Math.max(0, s)); m('coxaR', -.12 + s * .78 * run * q, 0, -.03 - (D.wide || 0) * .5); m('canelaR', .22 + .95 * run * Math.max(0, -c) * q + .15 * Math.max(0, s)); m('peR', -.1 + .4 * Math.max(0, s) * q - .25 * Math.max(0, -s));
+      m('anca', .05, -s * .16 * q, c * .03); m('espinha', .12 + lean * .5, s * .1 * q, 0); m('peito', .1 + lean * .5, s * .2 * q, -c * .03); m('cabeca', -.16 - lean * .75, -s * .12 * q, 0); hop = L(hop, -.05 + Math.abs(c) * .075, k); capa = k;
+      if (W) { m('bracoR', -.25 - s * .32, 0, -.32); m('anteR', -.85); m('bracoL', -.35 + s * .3, .1, .3); m('anteL', -.95); wr = L(wr, -.25, k); } else if (F) { m('bracoR', -.5 - s * .2, 0, -.26); m('anteR', -.65); m('bracoL', -.2 + s * .4, 0, .3); m('anteL', -1); wr = L(wr, .35, k); } else if (A) { m('bracoR', -.05 - s * .65, 0, -.16); m('anteR', -1.15); m('bracoL', -.25 + s * .35, 0, .3); m('anteL', -.75); wl = L(wl, .75, k); }
+      else { const h = D.arms ?? .35; m('bracoR', -h * .6 - lean - s * .5, 0, -.16 - (D.wide || 0) * .8); m('anteR', -h * 1.4 - .35); m('bracoL', -h * .5 - lean + s * .5, 0, .16 + (D.wide || 0) * .8); m('anteL', -h * 1.3 - .35); }
+    }
+    if (fly) { hop = Math.sin(t * 2.4) * .1; add('espinha', mv * .18); add('bracoL', mv * .5 + Math.sin(t * 2) * .08); add('bracoR', mv * .5 + Math.cos(t * 2.1) * .08); capa = mv; }
+    // ---- golpes
+    if (p >= 0) {
+      const u = ez(p / .4), h = ez((p - .38) * 5), e = ez((p - .68) / .32), sw = p < .4 ? u : 1 - ez((p - .45) / .55); fast = 1; const leg = k => { add('coxaL', -.42 * k); add('canelaL', .42 * k); add('coxaR', .38 * k); add('canelaR', .12 * k); hop -= .07 * k; };
       switch (o.anim) {
-        case 'swing': ax = -1.5; by = p < .4 ? G.lerp(0, 1, p / .4) : G.lerp(1, -1.1, Math.min(1, (p - .4) * 4)); break;
-        case 'slam': ax = p < .45 ? -2.9 * p / .45 : G.lerp(-2.9, -.4, Math.min(1, (p - .45) * 6)); bx = ax; lean += p < .45 ? -.25 : .4; break;
-        case 'leap': ax = -2.8; bx = -2.6; hop += Math.sin(p * Math.PI) * 3; lean += .3; break;
-        case 'cast': ax = -1.9 * sw; bx = -1.4 * sw; lean += .12 * sw; break;
-        case 'shoot': bx = -1.55; ax = -1.5 + (p < .4 ? p * 1.2 : 0); by = -.5; break;
-        case 'shout': ax = -.6; bx = -.6; zR = -1.3 * sw; zL = 1.3 * sw; lean -= .2 * sw; break;
-        case 'dash': lean += .7; ax = .9; bx = .9; break;
-        case 'spin': ax = -1.5; bx = -1.5; break;
-        case 'roll': lean += p * Math.PI * 2; ax = -1.6; bx = -1.6; hop -= .45; break;
+        case 'swing': { const y = L(-.62 * u, .72, h) * (1 - e); add('anca', 0, y * .35); set('espinha', .1 + .12 * h * (1 - e) + lean * .5, y * .5); set('peito', .08 + .12 * h * (1 - e) + lean * .5, y * .8, L(.12 * u, -.12, h) * (1 - e)); set('bracoR', L(L(-.4, -2.1, u), -.75, h) * (1 - e * .6), L(-.5 * u, .55, h), L(-.75 * u, -.1, h)); set('anteR', L(L(-.7, -1.5, u), -.12, h) - e * .5); wr = L(L(.1, -2.0, u), .42, h) * (1 - e); wry = L(-.5 * u, .5, h) * (1 - e); if (W) set('bracoL', -.55, .3, .4); else if (!D.fly && !F) { set('bracoL', L(-.5 * u, .35, h), 0, .4); set('anteL', -.7); } leg(h * (1 - e) * .8); break; }
+        case 'slam': { const x = L(-.42 * u, .55, h) * (1 - e); set('espinha', x * .6 + lean * .5); set('peito', x * .7 + lean * .5); set('cabeca', -x * .5 - lean * .7); for (const [q, z] of [['R', -1], ['L', 1]]) { set('braco' + q, L(-2.85 * u, -.95, h) * (1 - e * .7) - lean * (1 - h), 0, z * L(.3 * u, -.1, h)); set('ante' + q, L(-.75 * u, -.22, h) - e * .4); } wr = L(-2.6 * u, .72, h) * (1 - e); wl = wr; add('coxaL', L(-.1, -.55, h) * u * (1 - e)); add('canelaL', .5 * h * (1 - e)); add('coxaR', .3 * h * (1 - e)); hop += (u * .05 - h * .16) * (1 - e); break; }
+        case 'leap': set('bracoR', -2.7, 0, -.35); set('bracoL', -2.3, 0, .5); set('anteR', -.7); set('anteL', -.8); wr = L(-2.5, .4, ez((p - .7) * 4)); hop += Math.sin(p * Math.PI) * 3; set('espinha', .25); set('peito', .2); set('coxaL', -1.25); set('canelaL', 1.45); set('coxaR', -.35); set('canelaR', 1.25); capa = 1.2; break;
+        case 'cast': add('anca', 0, .1 * sw); set('espinha', -.08 * u + .2 * h * (1 - e) + lean * .5, -.12 * sw); set('peito', -.1 * u + .22 * h * (1 - e) + lean * .5, -.2 * sw); set('bracoR', L(-.42, -1.9, sw), -.1, -.42 * sw - .1); set('anteR', L(-.7, -.42, sw)); set('bracoL', L(-.3, -1.55, sw), .2 * sw, .22); set('anteL', L(-1, L(-1.2, -.1, h), sw)); wr = L(0, .22, sw); wl = 0; leg(h * (1 - e) * .5); break;
+        case 'shoot': { const k = p < .4 ? ez(p / .4) : 1 - h, y = -.95; set('anca', 0, -.35); set('espinha', .03, y * .35); set('peito', .02, y * .4); set('cabeca', 0, .85); set('bracoL', -1.5, .95, .05); set('anteL', -.06); set('bracoR', -1.45, .75 - k * .75, 0); set('anteR', -1.35 - k * .85); wl = 0; wr = 0; set('coxaL', -.35, 0, .1); set('canelaL', .25); set('coxaR', .3, 0, -.1); set('canelaR', .2); hop -= .05; break; }
+        case 'shout': set('espinha', -.14 * sw + lean * .5); set('peito', -.2 * sw + lean * .5); set('cabeca', -.35 * sw - lean * .5); set('bracoR', -.55 * sw - lean, 0, -1.15 * sw - .1); set('bracoL', -.55 * sw - lean, 0, 1.15 * sw + .1); set('anteR', -.95 * sw); set('anteL', -.95 * sw); wr = -.9 * sw; leg(.35 * sw); break;
+        case 'dash': set('anca', .3); set('espinha', .28); set('peito', .22); set('cabeca', -.55); set('bracoR', .55, 0, -.4); set('bracoL', W ? -1 : .6, 0, .35); set('anteR', -.5); set('anteL', W ? -1.1 : -.4); set('coxaL', -.95); set('canelaL', 1.0); set('coxaR', .75); set('canelaR', .5); hop -= .16; capa = 1.5; wr = .9; break;
+        case 'spin': set('bracoR', -.25, 0, -1.3); set('bracoL', -.25, 0, 1.2); set('anteR', -.1); set('anteL', -.3); wr = 0; wry = -1.45; set('coxaL', -.25, 0, .3); set('canelaL', .45); set('coxaR', -.1, 0, -.3); set('canelaR', .45); hop -= .1; set('espinha', .1); capa = .9; break;
+        case 'roll': roll = p * Math.PI * 2; set('espinha', .65); set('peito', .45); set('cabeca', .55); for (const [q, z] of [['L', 1], ['R', -1]]) { set('coxa' + q, -1.95); set('canela' + q, 2.05); set('braco' + q, -1.1, 0, .15 * z); set('ante' + q, -1.5); } hop = -.5 + Math.sin(p * Math.PI) * .18; wr = 1; wl = .2; capa = -.05; break;
       }
     }
-    const fast = o.act >= 0 ? Math.min(1, dt * 30) : k;
-    g.armR.rotation.x += (ax - g.armR.rotation.x) * fast; g.armL.rotation.x += (bx - g.armL.rotation.x) * fast; to(g.armR, 'z', zR); to(g.armL, 'z', zL);
-    g.body.rotation.x = o.anim === 'roll' && o.act >= 0 ? lean : g.body.rotation.x + (lean - g.body.rotation.x) * fast; g.body.rotation.y += (by - g.body.rotation.y) * fast; g.hip.position.y = g.hipY + hop;
-    if (o.anim === 'spin' && o.act >= 0) g.root.rotation.y = o.t * 22;
+    // ---- as armas têm uma inclinação pretendida no mundo; o pulso compensa o resto do braço
+    const sum = q => T.anca[0] + T.espinha[0] + T.peito[0] + T['braco' + q][0] + T['ante' + q][0]; set('armaR', wr - sum('R'), wry, 0); set('armaL', wl - sum('L'), 0, 0); if (F || D.staff) T.armaR[2] = -T.bracoR[2] * .9; if (A) T.armaL[2] = -T.bracoL[2] * .8;
+    // ---- capa e cabelo ficam para trás: do andar e das voltas
+    const ry = g.root.rotation.y; let w = g.yaw === null || dt > .5 ? 0 : ((ry - g.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; g.yaw = ry; w = Math.max(-1, Math.min(1, w / Math.max(dt, .008) * .09)); const cd = Math.min(1, dt * 7); g.cape[0] += (capa - g.cape[0]) * cd; g.cape[1] += (w - g.cape[1]) * cd; const cp = g.cape[0], cw = g.cape[1], fl = Math.sin(t * 7.5) * .07 * Math.max(0, cp) + br * .012, tr = -(T.anca[0] + T.espinha[0] + T.peito[0]) * .8;
+    set('capa0', tr + .06 + cp * .5 + fl, 0, cw * .5 + s * .03 * mv); set('capa1', .02 + cp * .2 + Math.sin(t * 7.5 - 1) * .1 * cp, 0, cw * .35); set('capa2', cp * .12 + Math.sin(t * 7.5 - 2) * .14 * cp, 0, cw * .3); set('cauda', .1 + cp * .75 + Math.abs(c) * .15 * mv, 0, cw * .6 + s * .12 * mv); if (D.tail) D.tail(set, t, mv);
+    // ---- aproxima cada osso do alvo
+    const k = dt > .5 ? 1 : 1 - Math.exp(-dt * 15), kf = dt > .5 ? 1 : fast ? 1 - Math.exp(-dt * 38) : k; for (const n in T) { const r = g.b[n].rotation, q = T[n], j = n === 'capa0' || n === 'capa1' || n === 'capa2' || n === 'cauda' ? 1 : kf; if (n === 'anca') continue; r.x += (q[0] - r.x) * j; r.y += (q[1] - r.y) * j; r.z += (q[2] - r.z) * j; }
+    const a = g.b.anca; a.rotation.x = roll || L(a.rotation.x > Math.PI ? a.rotation.x - Math.PI * 2 : a.rotation.x, T.anca[0], kf); a.rotation.y += (T.anca[1] - a.rotation.y) * kf; a.rotation.z += (T.anca[2] - a.rotation.z) * kf; g.hy = (g.hy === undefined ? hop : g.hy + (hop - g.hy) * (o.anim === 'leap' || roll ? 1 : kf)); a.position.y = g.hipY + g.hy;
+    if (o.anim === 'spin' && p >= 0) g.root.rotation.y = t * 22;
   };
-  G.disposeModel = g => { g.mat.dispose(); g.glowMat.dispose(); };
 })();

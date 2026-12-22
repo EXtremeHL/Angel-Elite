@@ -11,6 +11,8 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   const ok = m => console.log('ok   ' + m), ev = (f, a) => p.evaluate(f, a), tap = (i, n) => ev(([i, n]) => tapPad(i, n), [i, n || 1]), hold = (i, v) => ev(([i, v]) => { PAD.buttons[i] = { pressed: v, value: +v }; }, [i, v]), axes = (...a) => ev(a => { PAD.axes = a; return frames2(); }, a), focus = () => ev(() => { const e = document.querySelector('.pf'); return e ? { ...e.dataset, txt: e.textContent.trim().slice(0, 30), id: e.id } : null; });
   const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, RT = 7, BACK = 8, START = 9, R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
   const seek = async (dir, test, max = 25) => { for (let i = 0; i < max; i++) { const f = await focus(); if (f && test(f)) return f; await tap(dir); } throw Error('não chegou lá: ' + JSON.stringify(await focus())); };
+  // gráficos no mínimo: aqui testam-se comandos, e sem placa gráfica o desenho lento falseia os tempos dos botões
+  await p.addInitScript(() => { if (!localStorage['cinza-eterna.opcoes']) localStorage['cinza-eterna.opcoes'] = JSON.stringify({ qualidade: 0, res: .5, sombras: 0, luzes: 0, particulas: .4, detalhe: false }); });
   await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForSelector('#menu .side'); await p.waitForTimeout(500);
 
   await tap(A); assert(await ev(() => G.pad.on)); assert.equal((await focus()).c, 'guerreiro'); await seek(DOWN, f => f.c === 'feiticeira'); await tap(A); assert.equal((await focus()).c, 'feiticeira'); await shot('p0'); await seek(DOWN, f => f.m === 'create'); await tap(A); await p.waitForFunction(() => G.game.p); assert.equal(await ev(() => G.game.hero.cls), 'feiticeira'); ok('menu inicial: escolher classe e entrar');

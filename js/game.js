@@ -10,8 +10,8 @@
   const note = (s, c = '#e8d8b8') => { if (g.time - (note.last || -9) < .5 && note.s === s) return; note.last = g.time; note.s = s; g.text(g.p.x, 3, g.p.z, s, c, 15, 1); };
 
   // ------------------------------------------------------------ personagem
-  const SETLOOK = { vendaval: [0x6d7f92, 0xc9d6e2, 0x2c4a6a], montanha: [0x7a3a1c, 0xd08a3a, 0x4a1c10], cometa: [0x8a2a18, 0xf0a03a, 0x4a1420], inverno: [0x4f86b0, 0xd8f0ff, 0x24507a], predador: [0x5a4426, 0xc09a50, 0x35281a], profana: [0x3a2450, 0x9a5ad0, 0x1e1230] };
-  const look = h => { const ch = h.equip.peito, w = h.equip.arma, o = {}; if (ch) { if (ch.set) [o.main, o.trim, o.cloth] = SETLOOK[ch.set]; else o.trim = { normal: 0x8f8a80, magico: 0x7f8fc0, raro: 0xc8a850, lendario: 0xe07a30 }[ch.rarity]; } o.glow = w ? { normal: 0x6a665c, magico: 0x5a78ff, raro: 0xffd23a, lendario: 0xff7a1a, conjunto: 0x3aff5a }[w.rarity] : 0x555555; return o; };
+  // o que se vê no corpo: raridade ou conjunto de cada peça visível, e a cor do brilho da arma
+  const look = h => { const o = {}, w = h.equip.arma; for (const s of ['elmo', 'ombros', 'peito', 'luvas', 'calcas', 'botas', 'arma', 'mao']) { const e = h.equip[s]; if (e) o[s] = e.set ? { set: e.set } : { rar: e.rarity }; } o.glow = w ? { normal: 0x6a665c, magico: 0x5a78ff, raro: 0xffd23a, lendario: 0xff7a1a, conjunto: 0x3aff5a }[w.rarity] : 0x555555; return o; };
   g.refresh = () => {
     const h = g.hero, old = g.S; g.S = G.compute(h); const p = g.p; if (!p) return;
     if (old) { p.life = Math.min(g.S.life, p.life * g.S.life / old.life); p.es = Math.min(p.es, g.S.es); p.res = Math.min(p.res, g.S.resMax); }
@@ -25,14 +25,16 @@
     g.refresh(); const p = g.p; p.life = g.S.life; p.es = g.S.es; p.res = hero.cls === 'guerreiro' ? 0 : g.S.resMax;
     g.toHub();
   };
-  g.stop = () => { if (g.z) scene.remove(g.z.root); for (const z of [g.hub, g.rift]) if (z) freeZone(z); if (g.p && g.p.model) g.p.model.root.removeFromParent(); g.hero = g.p = g.z = g.hub = g.rift = null; timers = []; g.texts = []; fx.clear(); };
+  g.stop = () => { if (g.z) scene.remove(g.z.root); for (const z of [g.hub, g.rift]) if (z) freeZone(z); if (g.p && g.p.model) { g.p.model.root.removeFromParent(); G.disposeModel(g.p.model); } g.hero = g.p = g.z = g.hub = g.rift = null; timers = []; g.texts = []; fx.clear(); };
 
   // ------------------------------------------------------------ zonas
   const newZone = (kind, map, theme) => ({ kind, map, theme, world: G.buildWorld(map, theme, kind === 'hub'), root: new THREE.Group(), mons: [], projs: [], areas: [], drops: [], objs: [], flow: new Int32Array(G.GRID ** 2).fill(-1), flowT: 0, seen: new Uint8Array(G.GRID ** 2), t: 0 });
-  const freeZone = z => { z.world.dispose(); z.mons.forEach(m => G.disposeModel(m.model)); };
+  const freeZone = z => { z.world.dispose(); if (z.npc) G.disposeModel(z.npc); z.mons.forEach(m => G.disposeModel(m.model)); z.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); }); };
+  const leave = () => { // tira da cena a zona onde estás
+    const o = g.z; if (!o) return; scene.remove(o.root); for (const q of o.projs) q.mesh && q.mesh.removeFromParent(); o.projs = []; for (const a of o.areas) a.mesh && a.mesh.removeFromParent(); o.areas = []; for (const d of o.drops) d.beam = null;
+  };
   const swap = (z, x, y) => {
-    if (g.z) scene.remove(g.z.root); fx.clear(); timers = []; g.texts = [];
-    if (g.z) { for (const q of g.z.projs) q.mesh && q.mesh.removeFromParent(); g.z.projs = []; for (const a of g.z.areas) a.mesh && a.mesh.removeFromParent(); g.z.areas = []; for (const d of g.z.drops) d.beam = null; }
+    if (g.z !== z) leave(); fx.clear(); timers = []; g.texts = [];
     g.z = z; if (!z.world.root.parent) z.root.add(z.world.root); scene.add(z.root); const p = g.p; p.x = x; p.z = y; p.path = []; p.goal = null; p.act = null; p.channel = null; p.sentries = []; p.traps = []; p.roll = null; p.inv = 1.5;
     for (const d of z.drops) dropBeam(d);
     G.emit('zone', z);
@@ -45,7 +47,7 @@
       const [cx, cz] = map.center(map.start);
       g.portal = portalAt(z, cx, cz - 9, 'Portal das Fendas', 0xff7a2a, () => G.emit('open', 'mapa'));
       obj(z, 'stash', cx - 8, cz - 6.6, 'Baú', [['box', [1.9, .9, 1.1], [0, .45, 0], 0x5a3a1e], ['cyl', [.55, .55, 1.9, 8], [0, .92, 0], 0x6b4726, [0, 0, Math.PI / 2]], ['box', [.12, 1.2, 1.2], [-.6, .6, 0], 0x9a7a3a], ['box', [.12, 1.2, 1.2], [.6, .6, 0], 0x9a7a3a], ['box', [.3, .34, .1], [0, .84, .6], 0xd0a54a]], () => G.emit('open', 'bau'), { r: 1.3 });
-      const sh = obj(z, 'shop', cx + 8, cz - 6.2, 'Mercadora', [['box', [2.8, 1, .9], [0, .5, .9], 0x5a3a1e], ['box', [3, .1, 1.1], [0, 1.04, .9], 0x7a2a20], ['cone', [.6, 1.5, 8], [0, .75, -.2], 0x4a2a4a], ['ball', [.3], [0, 1.85, -.2], 0xd8ae8a], ['half', [.38, 2], [0, 1.88, -.26], 0x6a3a5a], ['ball', [.16], [-.9, 1.24, .9], 0x7fd0ff], ['box', [.3, .4, .2], [.8, 1.28, .9], 0xd0a54a], ['cyl', [.1, .14, .4], [.3, 1.28, 1], 0xc0182a]], () => G.emit('open', 'loja'), { r: 1.4 });
+      const sh = obj(z, 'shop', cx + 8, cz - 6.2, 'Mercadora', [['box', [2.8, 1, .9], [0, .5, .9], 0x5a3a1e], ['box', [3, .1, 1.1], [0, 1.04, .9], 0x7a2a20], ['ball', [.16], [-.9, 1.24, .9], 0x7fd0ff], ['box', [.3, .4, .2], [.8, 1.28, .9], 0xd0a54a], ['cyl', [.1, .14, .4], [.3, 1.28, 1], 0xc0182a]], () => G.emit('open', 'loja'), { r: 1.4 }); z.npc = G.heroModel('mercadora', {}); z.npc.root.position.set(cx + 8, 0, cz - 6.4); z.root.add(z.npc.root);
       obj(z, 'altar', cx + 8.5, cz + 4.6, 'Relicário', [['cyl', [.9, 1.1, .4, 8], [0, .2, 0], 0x55504a], ['cyl', [.5, .6, .8, 8], [0, .8, 0], 0x6a645c], ['oct', [.55], [0, 1.9, 0], 0xff8a2b], ['torus', [.8, .05, 14], [0, 1.9, 0], 0xd0a54a, [1.2, 0, 0]]], () => G.emit('open', 'relicario'), { r: 1.2 });
       obj(z, 'fogo', cx, cz + .4, '', [['cyl', [.9, 1, .3, 9], [0, .15, 0], 0x4a443e], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 0, 0]], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 2, 0]], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 4, 0]]], null, { r: 1 });
       z.fire = [cx, cz + .4]; z.flick = G.flame(z.root, cx, cz + .4); z.seen.fill(1); z.spawn = [cx, cz + 4.5];
@@ -64,7 +66,7 @@
     z.prog = 0; let total = 0; const [sx, sz] = map.center(map.start); z.back = [sx, sz];
     const spawnAt = r => { for (let i = 0; i < 30; i++) { const x = (r.x + G.rand(1, r.w - 1)) * G.CELL, y = (r.y + G.rand(1, r.h - 1)) * G.CELL; if (G.isFloor(map, x, y)) return [x, y]; } return map.center(r); };
     const kinds = Object.values(G.MONSTERS);
-    g.z = z; // os monstros nascem na zona nova antes de a mostrarmos
+    leave(); g.z = z; // os monstros nascem na zona nova antes de a mostrarmos
     for (const r of map.rooms) {
       if (r === map.start) continue; const packs = Math.max(1, Math.round(r.w * r.h / 42 * (1 + (z.mods.density || 0))));
       for (let i = 0; i < packs; i++) {
@@ -338,6 +340,7 @@
     // objetos sólidos do santuário
     for (const o of z.objs) if (!o.used && o.kind !== 'urn' && o.kind !== 'chest') { const d = D2(o, p), m = o.r * .8 + p.r; if (d < m && d > .01 && !(p.act && p.act.lock)) { const nx = (p.x - o.x) / d, nz = (p.z - o.z) / d, s = p.moving ? sp * dt * (Math.sin(p.ang) * -nz + Math.cos(p.ang) * nx < 0 ? -1 : 1) : 0; G.moveCircle(z.map, p, nx * (m - d) - nz * s, nz * (m - d) + nx * s); } }
     M.root.position.set(p.x, 0, p.z); if (anim !== 'spin') { let da = ((p.ang - M.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; M.root.rotation.y += da * Math.min(1, dt * 18); }
+    if (g.z.npc) G.animate(g.z.npc, { t: g.time, moving: false, act: -1 }, dt);
     M.root.visible = !(p.act && p.act.id === 'sombra'); G.animate(M, { t: p.t, moving: p.moving, act, anim, speed: sp / 6.6 }, dt);
     if (M.mat.emissive) M.mat.emissive.setRGB(p.hurtT * 2, 0, 0);
     // mapa descoberto e apanhar o que está perto

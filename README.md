@@ -50,7 +50,10 @@ São scripts normais, carregados por ordem em `index.html`, que partilham o obje
 | `js/data.js` | Classes, habilidades, suportes, lendários, conjuntos, orbes, inimigos e curvas de dificuldade |
 | `js/tree.js`, `js/items.js`, `js/stats.js` | Árvore, criação de itens e cálculo de atributos. Não usam o browser |
 | `js/game.js` | Combate, inimigos, guardiões, fendas e saque |
-| `js/world.js`, `js/models.js`, `js/fx.js` | Mapas, modelos e efeitos, tudo gerado por código |
+| `js/world.js`, `js/fx.js` | Mapas e efeitos, tudo gerado por código |
+| `js/sculpt.js` | Escultor: formas suaves, esqueleto, e o material que faz de metal, couro, tecido, pele ou osso |
+| `js/heroes.js`, `js/monsters.js` | As formas dos heróis (com o equipamento vestido), da mercadora, dos inimigos e dos guardiões |
+| `js/models.js` | Adereços, fábrica de bonecos e animação |
 | `js/ui.js`, `js/options.js`, `js/main.js` | Painéis, opções, câmara, controlos e gravação |
 | `js/pad.js` | Comando: leitura dos botões e navegação nos menus |
 

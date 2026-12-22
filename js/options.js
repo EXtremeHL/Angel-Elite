@@ -10,6 +10,7 @@
       ['res', 'Escala de resolução', 'Desenha o mundo com menos píxeis e amplia. É o que mais ajuda em máquinas lentas.', rng(.5, 1, .05), 1],
       ['dinamica', 'Resolução dinâmica', 'Baixa a resolução sozinha quando há muita coisa no ecrã e volta a subi-la depois.', on, true],
       ['sombras', 'Sombras', 'As dos inimigos são as mais pesadas.', sel('Desligadas', 'Só cenário e herói', 'Todas'), 2],
+      ['detalhe', 'Detalhe das superfícies', 'Poros, trama, riscos e malha nos bonecos. Pesa na placa gráfica quando o ecrã está cheio.', on, true],
       ['luzes', 'Tochas com luz real', 'Quantas tochas iluminam o chão à volta delas.', sel('Nenhuma', 'Poucas', 'Muitas'), 2],
       ['particulas', 'Densidade de partículas', 'Faíscas, sangue e fogo.', rng(.2, 1.5, .1), 1],
       ['brilho', 'Brilho', 'Sobe-o se não vires as paredes ao fundo.', rng(.6, 1.8, .05), 1],
@@ -59,11 +60,11 @@
   const def = {}; for (const t of G.OPTIONS) for (const [id, , , , v] of t.rows || []) def[id] = v;
   G.opt = { ...def, keys: Object.fromEntries(G.KEYS.map(k => [k[0], k[2]])), pad: Object.fromEntries(G.PADKEYS.map(k => [k[0], k[2]])) };
   const touch = globalThis.matchMedia && matchMedia('(pointer: coarse)').matches;
-  if (touch) Object.assign(G.opt, { autoItens: 2, sombras: 1, luzes: 1, res: .8, qualidade: 3, pausaPaineis: true });
+  if (touch) Object.assign(G.opt, { autoItens: 2, sombras: 1, luzes: 1, res: .8, detalhe: false, qualidade: 3, pausaPaineis: true });
   G.optDefaults = JSON.parse(JSON.stringify(G.opt));
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(G.opt, s, { keys: { ...G.opt.keys, ...(s.keys || {}) }, pad: { ...G.opt.pad, ...(s.pad || {}) } }); } catch (e) { /* sem armazenamento, ficam as de omissão */ }
   G.saveOpt = () => { try { localStorage.setItem(KEY, JSON.stringify(G.opt)); } catch (e) { /* idem */ } };
-  const PRESET = [{ res: .6, sombras: 0, luzes: 0, particulas: .4 }, { res: .8, sombras: 1, luzes: 1, particulas: .8 }, { res: 1, sombras: 2, luzes: 2, particulas: 1 }];
-  G.setOpt = (id, v) => { G.opt[id] = v; if (id === 'qualidade' && PRESET[v]) Object.assign(G.opt, PRESET[v]); else if (['res', 'sombras', 'luzes', 'particulas'].includes(id)) G.opt.qualidade = 3; G.saveOpt(); G.emit && G.emit('opt', id); };
+  const PRESET = [{ res: .6, sombras: 0, luzes: 0, particulas: .4, detalhe: false }, { res: .8, sombras: 1, luzes: 1, particulas: .8, detalhe: true }, { res: 1, sombras: 2, luzes: 2, particulas: 1, detalhe: true }];
+  G.setOpt = (id, v) => { G.opt[id] = v; if (id === 'qualidade' && PRESET[v]) Object.assign(G.opt, PRESET[v]); else if (['res', 'sombras', 'luzes', 'particulas', 'detalhe'].includes(id)) G.opt.qualidade = 3; G.saveOpt(); G.emit && G.emit('opt', id); };
   G.keyName = c => ({ Mouse0: 'Rato esq.', Mouse1: 'Rato meio', Mouse2: 'Rato dir.', Mouse3: 'Rato 4', Mouse4: 'Rato 5', Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', AltLeft: 'Alt', AltRight: 'Alt dir.', ControlLeft: 'Ctrl', Tab: 'Tab', Escape: 'Esc', Enter: 'Enter', ArrowUp: 'Cima', ArrowDown: 'Baixo', ArrowLeft: 'Esquerda', ArrowRight: 'Direita', Backquote: '\\', CapsLock: 'Caps' }[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num '));
 })();
