@@ -39,17 +39,19 @@
     for (const d of z.drops) dropBeam(d);
     G.emit('zone', z);
   };
-  const obj = (z, kind, x, y, label, parts, use, o = {}) => { const m = new THREE.Mesh(G.merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.position.set(x, 0, y); m.rotation.y = o.rot || 0; m.castShadow = m.receiveShadow = true; const e = { kind, x, z: y, r: o.r || 1, label, mesh: m, use, ...o }; z.root.add(m); z.objs.push(e); return e; };
-  const portalAt = (z, x, y, label, color, use) => { const e = obj(z, 'portal', x, y, label, [['torus', [1.35, .13, 20], [0, 1.6, 0], 0x55504a], ['box', [.5, .4, .7], [-1.2, .2, 0], 0x55504a], ['box', [.5, .4, .7], [1.2, .2, 0], 0x55504a]], use, { r: 1.4 }); const d = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); d.position.y = 1.6; e.mesh.add(d); e.swirl = d; e.color = color; return e; };
+  const obj = (z, kind, x, y, label, peca, use, o = {}) => { const m = G.propMesh(...peca); m.position.set(x, 0, y); m.rotation.y = o.rot || 0; const e = { kind, x, z: y, r: o.r || 1, label, mesh: m, use, ...o }; z.root.add(m); z.objs.push(e); return e; };
+  // a tampa da arca roda nas dobradiças
+  const tampa = (e, k = 1) => { const t = new THREE.Group(), l = G.propMesh('arca', 'tampa'); t.position.set(0, .62, -.43); l.position.set(0, -.62, .43); t.add(l); e.mesh.add(t); e.mesh.scale.setScalar(k); e.tampa = t; return e; };
+  const portalAt = (z, x, y, label, color, use) => { const e = obj(z, 'portal', x, y, label, ['portal'], use, { r: 1.4 }); const d = G.vortex(1.36, color); d.position.y = 1.75; e.mesh.add(d); e.swirl = d; e.color = color; return e; };
   g.toHub = () => {
     if (!g.hub) {
       const map = G.generateMap(true), z = g.hub = newZone('hub', map, { ...G.THEMES[0], floor: 0x6a5c4c, wall: 0x54463a, amb: 0x8a7a70, light: 0xffa85a });
       const [cx, cz] = map.center(map.start);
       g.portal = portalAt(z, cx, cz - 9, 'Portal das Fendas', 0xff7a2a, () => G.emit('open', 'mapa'));
-      obj(z, 'stash', cx - 8, cz - 6.6, 'Baú', [['box', [1.9, .9, 1.1], [0, .45, 0], 0x5a3a1e], ['cyl', [.55, .55, 1.9, 8], [0, .92, 0], 0x6b4726, [0, 0, Math.PI / 2]], ['box', [.12, 1.2, 1.2], [-.6, .6, 0], 0x9a7a3a], ['box', [.12, 1.2, 1.2], [.6, .6, 0], 0x9a7a3a], ['box', [.3, .34, .1], [0, .84, .6], 0xd0a54a]], () => G.emit('open', 'bau'), { r: 1.3 });
-      const sh = obj(z, 'shop', cx + 8, cz - 6.2, 'Mercadora', [['box', [2.8, 1, .9], [0, .5, .9], 0x5a3a1e], ['box', [3, .1, 1.1], [0, 1.04, .9], 0x7a2a20], ['ball', [.16], [-.9, 1.24, .9], 0x7fd0ff], ['box', [.3, .4, .2], [.8, 1.28, .9], 0xd0a54a], ['cyl', [.1, .14, .4], [.3, 1.28, 1], 0xc0182a]], () => G.emit('open', 'loja'), { r: 1.4 }); z.npc = G.heroModel('mercadora', {}); z.npc.root.position.set(cx + 8, 0, cz - 6.4); z.root.add(z.npc.root);
-      obj(z, 'altar', cx + 8.5, cz + 4.6, 'Relicário', [['cyl', [.9, 1.1, .4, 8], [0, .2, 0], 0x55504a], ['cyl', [.5, .6, .8, 8], [0, .8, 0], 0x6a645c], ['oct', [.55], [0, 1.9, 0], 0xff8a2b], ['torus', [.8, .05, 14], [0, 1.9, 0], 0xd0a54a, [1.2, 0, 0]]], () => G.emit('open', 'relicario'), { r: 1.2 });
-      obj(z, 'fogo', cx, cz + .4, '', [['cyl', [.9, 1, .3, 9], [0, .15, 0], 0x4a443e], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 0, 0]], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 2, 0]], ['cyl', [.1, .12, 1.1], [0, .45, 0], 0x3a2414, [1.2, 4, 0]]], null, { r: 1 });
+      tampa(obj(z, 'stash', cx - 8, cz - 6.6, 'Baú', ['arca', 'base'], () => G.emit('open', 'bau'), { r: 1.3 }), 1.3);
+      const sh = obj(z, 'shop', cx + 8, cz - 6.2, 'Mercadora', ['banca'], () => G.emit('open', 'loja'), { r: 1.4 }); z.npc = G.heroModel('mercadora', {}); z.npc.root.position.set(cx + 8, 0, cz - 6.4); z.root.add(z.npc.root);
+      obj(z, 'altar', cx + 8.5, cz + 4.6, 'Relicário', ['relicario'], () => G.emit('open', 'relicario'), { r: 1.2 });
+      obj(z, 'fogo', cx, cz + .4, '', ['fogueira'], null, { r: 1 });
       z.fire = [cx, cz + .4]; z.flick = G.flame(z.root, cx, cz + .4); z.seen.fill(1); z.spawn = [cx, cz + 4.5];
     }
     if (g.z && g.z.kind === 'rift') { g.z.back = [g.p.x, g.p.z]; }
@@ -64,7 +66,7 @@
     const theme = G.THEMES.find(t => t.id === route.theme), map = G.generateMap(false), z = newZone('rift', map, theme); g.rift = z;
     z.route = route; z.lvl = G.monsterLevel(route.tier); z.mods = {}; for (const id of route.mods) { const m = G.MAP_MODS.find(x => x.id === id); for (const k of ['life', 'dmg', 'speed', 'elites', 'density', 'res', 'heal', 'cost', 'dark', 'boss']) if (m[k]) z.mods[k] = m[k]; }
     z.prog = 0; let total = 0; const [sx, sz] = map.center(map.start); z.back = [sx, sz];
-    const spawnAt = r => { for (let i = 0; i < 30; i++) { const x = (r.x + G.rand(1, r.w - 1)) * G.CELL, y = (r.y + G.rand(1, r.h - 1)) * G.CELL; if (G.isFloor(map, x, y)) return [x, y]; } return map.center(r); };
+    const spawnAt = r => { for (let i = 0; i < 30; i++) { const x = (r.x + G.rand(1, r.w - 1)) * G.CELL, y = (r.y + G.rand(1, r.h - 1)) * G.CELL; if (G.isFloor(map, x, y) && !z.objs.some(o => Math.hypot(o.x - x, o.z - y) < 2.4)) return [x, y]; } return map.center(r); };
     const kinds = Object.values(G.MONSTERS);
     leave(); g.z = z; // os monstros nascem na zona nova antes de a mostrarmos
     for (const r of map.rooms) {
@@ -81,10 +83,10 @@
     z.need = total * .62; swap(z, sx, sz); g.p.ang = 0; g.p.life = g.S.life; g.p.es = g.S.es;
     G.emit('enter', z);
   };
-  const urn = (z, x, y) => obj(z, 'urn', x, y, '', [['cyl', [.26, .18, .5, 8], [0, .35, 0], 0x8a5a3a], ['cyl', [.16, .26, .16, 8], [0, .68, 0], 0x7a4a2e], ['torus', [.17, .04, 9], [0, .78, 0], 0x9a6a44, [Math.PI / 2, 0, 0]], ['cyl', [.2, .22, .1, 8], [0, .05, 0], 0x6a4028]], null, { r: .5 });
-  const chest = (z, x, y) => obj(z, 'chest', x, y, 'Arca', [['box', [1.4, .7, .9], [0, .35, 0], 0x4a2f1a], ['cyl', [.45, .45, 1.4, 8], [0, .72, 0], 0x5a3a20, [0, 0, Math.PI / 2]], ['box', [.1, .95, 1], [-.45, .5, 0], 0xb08a3a], ['box', [.1, .95, 1], [.45, .5, 0], 0xb08a3a], ['box', [.24, .26, .1], [0, .66, .48], 0xe0b84a]], e => { if (e.used) return; e.used = true; e.label = ''; e.mesh.scale.y = .55; fx.burst(e.x, 1, e.z, 0xffd24a, 40, { up: 7 }); G.emit('sfx', 'chest'); for (let i = 0; i < 3; i++) loot(e, 2.2); gold(e, 6); if (Math.random() < .6) orb(e); }, { r: 1 });
+  const urn = (z, x, y) => obj(z, 'urn', x, y, '', ['urna'], null, { r: .5, rot: G.rand(0, 6) });
+  const chest = (z, x, y) => tampa(obj(z, 'chest', x, y, 'Arca', ['arca', 'base'], e => { if (e.used) return; e.used = true; e.label = ''; fx.burst(e.x, 1, e.z, 0xffd24a, 40, { up: 7 }); G.emit('sfx', 'chest'); for (let i = 0; i < 3; i++) loot(e, 2.2); gold(e, 6); if (Math.random() < .6) orb(e); }, { r: 1 }));
   const SHR = { poder: ['Altar do Poder', 0xff4a2a, '+60% de dano'], pressa: ['Altar da Pressa', 0xffe04a, '+30% de velocidade'], fonte: ['Altar da Fonte', 0x4a9aff, 'habilidades sem custo'], pedra: ['Altar da Pedra', 0x9affc0, '-60% de dano sofrido'] };
-  const shrine = (z, x, y) => { const k = G.pick(Object.keys(SHR)), [n, c, t] = SHR[k]; obj(z, 'shrine', x, y, n, [['cyl', [.7, .9, .3, 8], [0, .15, 0], 0x55504a], ['cyl', [.3, .45, 1.1, 6], [0, .8, 0], 0x6a645c], ['oct', [.4], [0, 1.8, 0], c]], e => { if (e.used) return; e.used = true; e.label = ''; e.mesh.material.color.set(0x444444); g.p.buffs[k] = 30; fx.ring(x, y, 5, c, .7); fx.burst(x, 2, y, c, 40); note(n + ': ' + t, '#fff0c0'); G.emit('sfx', 'shrine'); }, { r: .9, color: c }); };
+  const shrine = (z, x, y) => { const k = G.pick(Object.keys(SHR)), [n, c, t] = SHR[k]; obj(z, 'shrine', x, y, n, ['altar', c, true], e => { if (e.used) return; e.used = true; e.label = ''; e.mesh.material.color.set(0x444444); g.p.buffs[k] = 30; fx.ring(x, y, 5, c, .7); fx.burst(x, 2, y, c, 40); note(n + ': ' + t, '#fff0c0'); G.emit('sfx', 'shrine'); }, { r: .9, color: c }); };
 
   // ------------------------------------------------------------ inimigos: nascer
   g.spawn = (id, x, y, o = {}) => {
@@ -496,7 +498,7 @@
     const tm = timers; timers = []; for (const t of tm) if ((t.t -= dt) <= 0) { if (t.z === g.z) t.f(); } else timers.push(t);
     player(dt); if (!g.z || g.z !== z) return; if (z.mons.length) monsters(dt); projectiles(dt); areas(dt);
     for (const d of z.drops) { d.t += dt; if (d.t < .4) d.mesh.position.y = Math.sin(d.t / .4 * Math.PI) * 1.6; else { d.mesh.position.y = d.kind === 'orb' || d.kind === 'gem' || d.kind === 'shard' ? .15 + Math.sin(d.t * 3) * .1 : 0; if (d.kind !== 'gold' && d.kind !== 'item') d.mesh.rotation.y += dt * 2; } } if (z.drops.some(d => d.gone)) z.drops = z.drops.filter(d => !d.gone);
-    for (const o of z.objs) { if (o.swirl) { o.swirl.rotation.z += dt * 1.5; o.swirl.material.opacity = .45 + Math.sin(g.time * 3) * .15; if (Math.random() < dt * 16) fx.burst(o.x + G.rand(-1, 1), G.rand(.5, 2.6), o.z, o.color, 1, { speed: .6, up: 1.5, g: 1, size: .5, time: .9 }); } if (o.kind === 'shrine' && !o.used && Math.random() < dt * 8) fx.burst(o.x, 1.8, o.z, o.color, 1, { up: 2, g: 1, speed: .5 }); if (o.kind === 'altar') o.mesh.rotation.y += dt * .4; }
+    for (const o of z.objs) { if (o.tampa && o.used && o.tampa.rotation.x > -1.9) o.tampa.rotation.x = Math.max(-1.9, o.tampa.rotation.x - dt * 6); if (o.swirl) { if (Math.random() < dt * 16) fx.burst(o.x + G.rand(-1, 1), G.rand(.5, 2.6), o.z, o.color, 1, { speed: .6, up: 1.5, g: 1, size: .5, time: .9 }); } if (o.kind === 'shrine' && !o.used && Math.random() < dt * 8) fx.burst(o.x, 1.8, o.z, o.color, 1, { up: 2, g: 1, speed: .5 }); if (o.kind === 'altar') o.mesh.rotation.y += dt * .4; }
     if (z.flick) z.flick(g.time);
     if (z.fire && Math.random() < dt * 50) fx.burst(z.fire[0], .5, z.fire[1], G.pick([0xff7a2a, 0xffb04a]), 1, { up: 3, speed: .5, g: 1.5, size: 1.2, time: .8, spread: .4 });
     fx.update(dt); for (const t of g.texts) t.t += dt; g.texts = g.texts.filter(t => t.t < t.life);

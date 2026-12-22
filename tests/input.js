@@ -5,6 +5,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   p.on('pageerror', e => errs.push(e.stack.split('\n').slice(0, 3).join('\n')));
   const url = 'file://' + path.resolve(__dirname, '../index.html'), ok = m => console.log('ok   ' + m), ev = (f, a) => p.evaluate(f, a), wait = ms => p.waitForTimeout(ms);
   const pos = () => ev(() => [G.game.p.x, G.game.p.z]), dist = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1]);
+  await p.addInitScript(() => { if (!localStorage['cinza-eterna.opcoes']) localStorage['cinza-eterna.opcoes'] = JSON.stringify({ qualidade: 0, res: .5, sombras: 0, luzes: 0, particulas: .4, detalhe: false }); });
   const load = async () => { await p.goto(url); await p.waitForSelector('#menu .side'); await wait(600); };
   await load();
   await p.click('[data-c=cacadora]'); await p.fill('#m-name', 'Teste'); await p.click('[data-m=create]'); await p.waitForFunction(() => G.game.p); await wait(500);
