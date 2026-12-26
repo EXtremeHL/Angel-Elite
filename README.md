@@ -2,8 +2,6 @@
 
 RPG de ação em 3D para o browser. O saque funciona como em Diablo 3: os conjuntos e os lendários multiplicam habilidades específicas, e é o equipamento que decide com o que lutas. A configuração da personagem e as opções seguem Path of Exile 2: árvore de passivas, gemas de suporte, orbes, mapas com modificadores e filtro de saque.
 
-É independente do *Ashbound*, o jogo em Godot na raiz do repositório.
-
 ## Jogar
 
 Abre `index.html` no browser. Não precisa de instalação, servidor nem compilação. Os personagens ficam gravados nesse browser; em Opções dá para copiar um código e importá-lo noutro sítio.

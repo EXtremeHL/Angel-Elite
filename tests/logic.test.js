@@ -1,4 +1,4 @@
-// node cinza-eterna/tests/logic.test.js
+// node tests/logic.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 for (const f of ['data', 'tree', 'items', 'stats']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), { filename: f });
 const test = (n, f) => { try { f(); console.log('ok  ', n); } catch (e) { console.log('FALHOU', n, '\n', e.stack); process.exitCode = 1; } };
