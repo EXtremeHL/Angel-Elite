@@ -25,7 +25,8 @@
       ['opaco', 'Opacidade do mapa', '', rng(.2, 1, .05), .75],
       ['avancado', 'Detalhes avançados nos itens', 'Mostra o escalão de cada propriedade e os valores mínimo e máximo.', on, false],
       ['comparar', 'Comparar com o que está vestido', 'Mostra quanto ganhas ou perdes de dano e resistência.', on, true],
-      ['avisos', 'Avisar habilidades pedidas pelo equipamento', 'Avisa quando um conjunto ou lendário pede uma habilidade que não tens na barra.', on, true] ] },
+      ['avisos', 'Avisar habilidades pedidas pelo equipamento', 'Avisa quando um conjunto ou lendário pede uma habilidade que não tens na barra.', on, true],
+      ['dicas', 'Dicas para quem começa', 'Explicam cada coisa na altura em que faz falta, uma vez por personagem.', on, true] ] },
     { tab: 'Som', rows: [
       ['geral', 'Volume geral', '', rng(0, 1, .05), .7], ['musica', 'Música', '', rng(0, 1, .05), .5], ['efeitos', 'Efeitos', '', rng(0, 1, .05), .8],
       ['fundo', 'Silenciar quando a janela não está ativa', '', on, true] ] },
@@ -62,7 +63,8 @@
   const touch = globalThis.matchMedia && matchMedia('(pointer: coarse)').matches;
   if (touch) Object.assign(G.opt, { autoItens: 2, sombras: 1, luzes: 1, res: .8, detalhe: false, qualidade: 3, pausaPaineis: true });
   G.optDefaults = JSON.parse(JSON.stringify(G.opt));
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(G.opt, s, { keys: { ...G.opt.keys, ...(s.keys || {}) }, pad: { ...G.opt.pad, ...(s.pad || {}) } }); } catch (e) { /* sem armazenamento, ficam as de omissão */ }
+  G.loadOpt = t => { const s = JSON.parse(t || '{}'); Object.assign(G.opt, s, { keys: { ...G.opt.keys, ...(s.keys || {}) }, pad: { ...G.opt.pad, ...(s.pad || {}) } }); };
+  try { const t = localStorage.getItem(KEY); G.optNew = t === null; G.loadOpt(t); } catch (e) { /* sem armazenamento, ficam as de omissão */ }
   G.saveOpt = () => { try { localStorage.setItem(KEY, JSON.stringify(G.opt)); } catch (e) { /* idem */ } };
   const PRESET = [{ res: .6, sombras: 0, luzes: 0, particulas: .4, detalhe: false }, { res: .8, sombras: 1, luzes: 1, particulas: .8, detalhe: true }, { res: 1, sombras: 2, luzes: 2, particulas: 1, detalhe: true }];
   G.setOpt = (id, v) => { G.opt[id] = v; if (id === 'qualidade' && PRESET[v]) Object.assign(G.opt, PRESET[v]); else if (['res', 'sombras', 'luzes', 'particulas', 'detalhe'].includes(id)) G.opt.qualidade = 3; G.saveOpt(); G.emit && G.emit('opt', id); };

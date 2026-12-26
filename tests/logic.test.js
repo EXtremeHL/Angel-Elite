@@ -1,6 +1,6 @@
 // node tests/logic.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
-for (const f of ['data', 'tree', 'items', 'stats']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), { filename: f });
+for (const f of ['data', 'tree', 'especial', 'items', 'builds', 'stats']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), { filename: f });
 const test = (n, f) => { try { f(); console.log('ok  ', n); } catch (e) { console.log('FALHOU', n, '\n', e.stack); process.exitCode = 1; } };
 const wear = (h, set, n) => Object.keys(G.SETS[set].pieces).slice(0, n).forEach(s => h.equip[s] = G.makeItem({ ilvl: 30, cls: h.cls, rarity: 'conjunto', set, slot: s }));
 
@@ -87,6 +87,25 @@ test('conjunto completo vale pelo menos quatro vezes seis raros (mediana de 25 s
 test('temas: cada um tem dois inimigos só seus e um guardião diferente', () => {
   for (const t of G.THEMES) { assert(Object.keys(t.mons).filter(k => { assert(G.MONSTERS[k], k); return G.THEMES.every(o => o === t || !o.mons[k]); }).length >= 2, t.id); assert(G.bossOf(t.id), t.id); }
   assert.equal(new Set(G.THEMES.map(t => t.boss)).size, G.THEMES.length);
+});
+test('especializações: duas por classe, pontos por nível, ramos por ordem e efeito na ficha', () => {
+  const flags = new Set(); for (const c in G.CLASSES) { assert.equal(G.specsOf(c).length, 2, c); for (const s of G.specsOf(c)) { assert(s.icon && s.power); flags.add(s.flag); assert.equal(s.br.length, 3); for (const b of s.br) { assert.equal(b.length, 4); assert(b[3].flag && b[3].desc && !flags.has(b[3].flag)); flags.add(b[3].flag); for (const n of b.slice(1, 3)) for (const k in n.stats) assert(G.STAT_TEXT[k], k); } } }
+  const jogo = fs.readFileSync(path.join(__dirname, '../js/game.js'), 'utf8'); for (const f of flags) assert(jogo.includes(`'${f}'`), `o jogo não usa ${f}`);
+  const h = G.newHero('x', 'guerreiro'); h.level = 14; h.spec = { id: 'baluarte', b: [0, 0, 0] }; assert(!G.specOf(h) && !G.compute(h).flags.has('bal')); h.level = 15; assert(G.compute(h).flags.has('bal')); assert.equal(G.specPoints(h), 1); const v = G.compute(h).block;
+  assert(G.specTake(h, 0)); assert.equal(G.compute(h).block, v + 5); assert(!G.specTake(h, 0)); assert(G.specGive(h, 0)); assert(!G.specGive(h, 0)); h.level = 60; let n = 0; while (G.specTake(h, n % 3)) n++; assert.equal(n, 6); h.spec.b = [3, 3, 0]; assert(G.compute(h).flags.has('bal1') && G.compute(h).flags.has('bal2') && !G.compute(h).flags.has('bal3'));
+  assert.deepEqual(G.fixSpec({ id: 'baluarte', b: [9, 9, 9] }, h).b, [3, 3, 0]); assert.equal(G.fixSpec({ id: 'lobos', b: [1] }, h).id, null); assert.equal(G.fixSpec(undefined, h).id, null); assert.equal(G.fixSpec({ id: 'baluarte' }, { ...h, level: 9 }).id, null);
+});
+test('builds guardadas: trocam tudo, não perdem nem duplicam itens e aguentam o que se vendeu', () => {
+  const h = G.newHero('x', 'feiticeira'); h.level = 40; h.spec = { id: 'cinzeira', b: [3, 2, 0] }; const todos = () => [...Object.values(h.equip), ...h.bag, ...h.stash].filter(Boolean).map(i => i.uid).sort(), S = r => { for (const e of G.EQUIP) h.equip[e] = G.makeItem({ ilvl: 40, cls: h.cls, slot: G.slotOf(e), rarity: r }); };
+  S('raro'); h.bar = ['dardo', 'bolafogo', 'nova', null, null, null]; h.skills.bolafogo.sup = ['brutal']; h.passives = G.pathTo(h, G.TREE.find(n => n.id.startsWith('feiticeira') && n.type === 'notable').id); const A = h.builds[0] = G.makeBuild(h, 'A'), dA = G.compute(h).dps, eqA = { ...h.equip };
+  G.EQUIP.forEach((e, i) => { (i % 2 ? h.bag : h.stash)[i] = h.equip[e]; }); h.equip = {}; S('raro'); delete h.equip.mao; h.bar = ['dardo', 'cadeia', null, null, null, null]; h.skills.bolafogo.sup = []; h.skills.cadeia.sup = [null, 'brutal']; h.passives = []; h.spec = { id: 'cronomante', b: [1, 0, 3] }; const B = h.builds[1] = G.makeBuild(h, 'B'), dB = G.compute(h).dps, ids = todos();
+  assert(G.buildWorn(h, B) && !G.buildWorn(h, A)); assert.equal(G.viewBuild(h, A).S.dps, dA); assert(G.buildWorn(h, B), 'ver não pode mexer');
+  assert(G.wearBuild(h, A).ok); assert(G.buildWorn(h, A)); assert.equal(G.compute(h).dps, dA); assert.deepEqual(todos(), ids); for (const e of G.EQUIP) assert.equal(h.equip[e], eqA[e]); assert.equal(h.spec.id, 'cinzeira'); assert(h.passives.length);
+  assert(G.wearBuild(h, B).ok); assert.equal(G.compute(h).dps, dB); assert(!h.equip.mao); assert.deepEqual(todos(), ids); h.passives.push('zzz'); assert.equal(B.passives.length, 0, 'a build não partilha listas com o herói'); h.passives.pop();
+  const w = [...h.bag, ...h.stash].find(i => i && i.uid === A.equip.arma.uid), k = h.bag.indexOf(w); if (k >= 0) h.bag[k] = null; else h.stash[h.stash.indexOf(w)] = null; const arma = h.equip.arma, r = G.wearBuild(h, A); assert(r.ok); assert.deepEqual(r.missing, [A.equip.arma.n]); assert.equal(h.equip.arma, arma, 'na falta de um item fica o que lá estava'); assert(G.buildItems(h).has(arma.uid));
+  // tudo cheio: não veste nem estraga nada
+  h.equip = {}; h.bag.fill(null); h.stash.fill(null); S('raro'); const C = { ...G.makeBuild(h, 'C'), equip: {} }; for (const L of [h.bag, h.stash]) for (let i = 0; i < L.length; i++) L[i] = G.makeItem({ ilvl: 1, cls: h.cls, slot: 'botas', rarity: 'normal' }); const antes = JSON.stringify(h); assert(!G.wearBuild(h, C).ok); assert.equal(JSON.stringify(h), antes);
+  assert.equal(G.fixBuild({ equip: { arma: { uid: 3 } }, bar: ['golpe', 'dardo', 'dardo'], passives: ['nada'], sup: { golpe: ['x'], dardo: ['x', 'brutal'] }, relicOn: { arma: 'x' } }, h).bar.filter(Boolean).length, 1); assert.equal(G.fixBuild({}, h), null); assert.equal(G.fixBuild('x', h), null);
 });
 test('curva: uma build de conjunto mata, uma sem conjunto sofre', () => {
   for (const [cls, set, sk] of [['guerreiro', 'vendaval', 'redemoinho'], ['guerreiro', 'montanha', 'terramoto'], ['feiticeira', 'cometa', 'meteoro'], ['feiticeira', 'inverno', 'orbe'], ['cacadora', 'predador', 'multitiro'], ['cacadora', 'profana', 'multitiro']])

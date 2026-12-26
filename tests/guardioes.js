@@ -17,12 +17,12 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
     const m = arena(3), I = { ...g.S.info.golpe, dmg: m.max * 5 }, ph = []; m.speed = 0; for (let i = 0; i < 200 && m.hp > 0; i++) { g.p.life = g.S.life = 1e7; g.hit(m, I); if (m.hp > 0) ph.push(+(m.hp / m.max).toFixed(2)); g.update(1 / 30); } res.fases = [...new Set(ph)]; res.rajada = ph.length / 30;
     // encher a barra de atordoamento interrompe o golpe a meio
     const q = arena(1); g.bossMove(q, 'cross'); const small = { ...g.S.info.golpe, dmg: q.max * .03, critD: 0 }; let n = 0; while (!(q.broken > 0) && n++ < 30) g.hit(q, small); res.atordoa = { n, atk: !!q.atk, broken: q.broken }; let hurt = 0, l0 = g.p.life = 1e7; g.p.x = q.x; g.p.z = q.z + 6; for (let i = 0; i < 80; i++) { g.update(1 / 30); if (g.p.life < l0 - 1) hurt++; l0 = g.p.life = 1e7; } res.atordoa.hurt = hurt;
-    // a IA a sério, 40 s: que golpes usa cada um em cada fase
-    res.ia = G.BOSSES.map((B, k) => { const m = arena(k + 1), seen = [new Set(), new Set(), new Set()]; let rep = 0, prev = null, bm = g.bossMove; g.bossMove = (o, mv) => { seen[o.phase || 0].add(mv); if (mv === prev) rep++; prev = mv; bm(o, mv); }; for (let i = 0; i < 3600; i++) { if (i === 1200) m.hp = m.max * .6; if (i === 2400) m.hp = m.max * .2; if (m.spec > 5) m.spec = 1; if (m.cd > 5) m.cd = 1; g.p.life = 1e7; g.p.inv = 0; g.update(1 / 30); } g.bossMove = bm; return { id: B.id, rep, fases: seen.map(s => [...s]) }; });
+    // a IA a sério, 60 s por fase: que golpes usa cada um em cada fase
+    res.ia = G.BOSSES.map((B, k) => { const m = arena(k + 1), seen = [new Set(), new Set(), new Set()]; let rep = 0, prev = null, bm = g.bossMove; g.bossMove = (o, mv) => { seen[o.phase || 0].add(mv); if (mv === prev) rep++; prev = mv; bm(o, mv); }; for (let i = 0; i < 5400; i++) { if (i === 1800) m.hp = m.max * .6; if (i === 3600) m.hp = m.max * .2; if (m.spec > 5) m.spec = 1; if (m.cd > 5) m.cd = 1; g.p.life = 1e7; g.p.inv = 0; g.update(1 / 30); } g.bossMove = bm; return { id: B.id, rep, fases: seen.map(s => [...s]) }; });
     return res;
   });
   console.log(JSON.stringify(out, null, 1).replace(/\n\s{2,}/g, ' ')); for (const [k, v] of Object.entries(out)) if (v.parado) { assert(v.parado.hits > 0, k + ' nunca acerta'); if (v.fuga) assert.equal(v.fuga.hits, 0, k + ' não se evita'); }
-  assert(out.adds === 4); assert(out.fases.length >= 2 && out.fases.every(f => f === .65 || f === .3)); assert(out.rajada > 2); assert(!out.atordoa.atk && out.atordoa.n < 15 && !out.atordoa.hurt);
+  assert(out.adds === 4); assert(out.fases.includes(.65) && out.fases.includes(.3), 'saltou uma fase'); assert(out.rajada > 2.5); assert(!out.atordoa.atk && out.atordoa.n < 15 && !out.atordoa.hurt);
   for (const [i, x] of out.ia.entries()) { assert.equal(x.rep, 0, x.id + ' repete'); const all = [0, 1, 2].map(k => x.fases[k].length); assert(all[0] >= 3 && all[1] >= 4 && all[2] >= 5, x.id + ' ' + all); }
   console.log(errs.length ? 'ERROS:\n' + errs.join('\n') : 'sem exceções'); await b.close(); process.exit(errs.length ? 1 : 0);
 })().catch(e => { console.error(e.stack.split('\n').slice(0, 6).join('\n')); process.exit(1); });

@@ -21,7 +21,7 @@
       const v = G.rand(.6, 1); col[k * 4] = tc.r * v; col[k * 4 + 1] = tc.g * v; col[k * 4 + 2] = tc.b * v; siz[k] = size * G.rand(.5, 1.2); life[k] = max[k] = time * G.rand(.5, 1.1); grav[k] = g;
     }
   };
-  F.add = (o, time, step, own) => { F.scene.add(o); live.push({ o, t: 0, time, step, own }); return live[live.length - 1]; };
+  F.add = (o, time, step, own) => { F.scene.add(o); live.push({ o, t: 0, time, step, own, dono: F.dono }); return live[live.length - 1]; };
   const kill = e => { F.scene.remove(e.o); e.own && e.own.forEach(d => d.dispose()); e.dead = true; };
   F.kill = e => { if (e && !e.dead) { kill(e); live = live.filter(x => x !== e); } };
   const flat = (geo, color, opacity, add = true) => { const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }), o = new THREE.Mesh(geo, m); o.rotation.x = -Math.PI / 2; o.renderOrder = 3; return [o, m]; };
@@ -58,7 +58,7 @@
   F.update = dt => {
     for (let i = 0; i < MAX; i++) { if (life[i] <= 0) { if (col[i * 4 + 3]) col[i * 4 + 3] = 0; continue; } life[i] -= dt; vel[i * 3 + 1] += grav[i] * dt; pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] = Math.max(.05, pos[i * 3 + 1] + vel[i * 3 + 1] * dt); pos[i * 3 + 2] += vel[i * 3 + 2] * dt; col[i * 4 + 3] = Math.max(0, life[i] / max[i]); }
     const at = pts.geometry.attributes; at.position.needsUpdate = at.pc.needsUpdate = at.ps.needsUpdate = true;
-    const keep = []; for (const e of live) { if (e.dead) continue; e.t += dt; if (e.t >= e.time) { kill(e); continue; } e.step && e.step(e.t / e.time, dt, e.t); keep.push(e); } live = keep;
+    const keep = []; for (const e of live) { if (e.dead) continue; e.t += e.dono ? dt * (e.dono.sl || 1) : dt; if (e.t >= e.time) { kill(e); continue; } e.step && e.step(e.t / e.time, dt, e.t); keep.push(e); } live = keep;
     for (const l of F.lights) l.intensity *= Math.exp(-dt * 7); F.shake *= Math.exp(-dt * 7);
   };
   F.clear = () => { for (const e of live) if (!e.dead) kill(e); live = []; if (life) life.fill(0); };

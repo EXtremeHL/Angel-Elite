@@ -137,7 +137,7 @@
     // pilares: cada sala tem o seu conjunto
     let tipo; m.pillars.forEach(([x, y], i) => { if (i % 4 === 0) tipo = pick(D.pil)[0]; const id = tipo === 'coluna' && T.id !== 'forja' && Math.random() < .25 ? 'colunaPartida' : tipo, X = (x + .5) * C, Z = (y + .5) * C, livre = id === 'monolito' || id === 'arvore' || id === 'colunaPartida'; poe(id, X, Z, id === 'sarcofago' ? .84 : livre ? R(.9, 1.05) : 1, livre ? R(0, 6.28) : id === 'coluna' ? G.randi(0, 3) * Math.PI / 2 : 0); if (id === 'fornalha') { luz.push([X, .95, Z + 1.05, 2.6]); man.push(['fuligem', X, Z + 1.4, 1.7]); } });
     // cantos, encostos e chão
-    const [hx, hz] = m.center(m.start), tapado = (x, z) => hub && [[-8, -6.6, 2.6], [8, -6, 3.4], [0, -9, 4.4], [8.5, 4.6, 2]].some(([a, b, r]) => Math.hypot(x - hx - a, z - hz - b) < r);
+    const [hx, hz] = m.center(m.start), tapado = (x, z) => hub && [[-8, -6.6, 2.6], [8, -6, 3.4], [0, -9, 4.4], [8.5, 4.6, 2], [-8.6, 4.4, 2]].some(([a, b, r]) => Math.hypot(x - hx - a, z - hz - b) < r);
     const barris = (x, z, sx, sz) => { poe('barril', x, z, R(.95, 1.1), R(0, 6)); if (Math.random() < .7) poe('caixote', x + sx * .85, z + sz * .1, R(.85, 1), R(-.2, .2)); if (Math.random() < .5) poe('saco', x + sx * .1, z + sz * .72, 1, R(0, 6)); };
     for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (cells[y * N + x]) {
       const no = !f(x, y - 1), oe = !f(x - 1, y), es = !f(x + 1, y), X = x * C, Z = y * C, c = Math.random();

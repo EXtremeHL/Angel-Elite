@@ -5,10 +5,15 @@
   const KEY = 'cinza-eterna.personagens'; G.heroes = [];
   const fix = h => { // personagens antigos ou importados: completa o que faltar
     if (!h || !G.CLASSES[h.cls] || !h.equip) return null; const n = G.newHero(String(h.name || 'Sem nome').slice(0, 16), h.cls, h.hardcore), o = { ...n, ...h, name: n.name, skills: { ...n.skills, ...h.skills } };
-    o.level = G.clamp(o.level | 0, 1, G.MAX_LEVEL); o.passives = (o.passives || []).filter(id => G.TREE_BY_ID[id]); o.bar = Array.from({ length: 6 }, (_, i) => G.SKILLS[o.bar[i]] && G.SKILLS[o.bar[i]].cls === h.cls ? o.bar[i] : null); return o;
+    o.level = G.clamp(o.level | 0, 1, G.MAX_LEVEL); o.passives = (o.passives || []).filter(id => G.TREE_BY_ID[id]); o.bar = Array.from({ length: 6 }, (_, i) => G.SKILLS[o.bar[i]] && G.SKILLS[o.bar[i]].cls === h.cls ? o.bar[i] : null);
+    o.spec = G.fixSpec(o.spec, o); o.builds = Array.from({ length: G.MAX_BUILDS }, (_, i) => G.fixBuild((h.builds || [])[i], o)); o.tips = h.tips && typeof h.tips === 'object' ? { ...h.tips } : o.level > 3 ? { veterano: 1 } : {}; return o;
   };
-  try { G.heroes = (JSON.parse(localStorage.getItem(KEY) || '[]')).map(fix).filter(Boolean); } catch (e) { G.heroes = []; }
-  let warned = false; const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G.heroes)); } catch (e) { if (!warned) { warned = true; U.toast('Este browser não deixa gravar. Usa Copiar código do personagem nas opções.', true); } } };
+  const ler = t => (JSON.parse(t || '[]')).map(fix).filter(Boolean); let vazio = true; try { const t = localStorage.getItem(KEY); vazio = t === null; G.heroes = ler(t); } catch (e) { G.heroes = []; }
+  // Cópia de segurança: o Chrome às vezes abre a página com o localStorage vazio e na vez seguinte já lá está tudo.
+  // Guarda-se também em IndexedDB e, quando o primeiro vem vazio, repõe-se daqui. Só se escreve depois de ler, para não a apagar.
+  let bd = null, lida = false; const copia = () => { if (!bd || !lida) return; try { bd.transaction('g', 'readwrite').objectStore('g').put({ h: JSON.stringify(G.heroes), o: JSON.stringify(G.opt) }, 1); } catch (e) { /* fica só a principal */ } };
+  try { const q = indexedDB.open('cinza-eterna', 1); q.onupgradeneeded = () => q.result.createObjectStore('g'); q.onsuccess = () => { bd = q.result; const r = bd.transaction('g').objectStore('g').get(1); r.onerror = () => { lida = true; }; r.onsuccess = () => { lida = true; const c = r.result; if (!c || !vazio) return copia(); try { if (G.optNew) { G.loadOpt(c.o); G.saveOpt(); G.emit('opt', '*'); } const L = ler(c.h); if (L.length) { G.heroes = [...L, ...G.heroes]; save(); if (!g.hero) U.menu(); } } catch (e) { /* cópia estragada: segue sem ela */ } }; }; } catch (e) { /* sem IndexedDB */ }
+  let warned = false; const save = () => { copia(); try { localStorage.setItem(KEY, JSON.stringify(G.heroes)); } catch (e) { if (!warned) { warned = true; U.toast('Este browser não deixa gravar. Usa Copiar código do personagem nas opções.', true); } } };
   G.on('save', save); G.deleteHero = h => { G.heroes = G.heroes.filter(x => x !== h); save(); };
   G.exportHero = h => btoa(unescape(encodeURIComponent(JSON.stringify(h)))); G.importHero = c => { try { return fix(JSON.parse(decodeURIComponent(escape(atob(c.trim()))))); } catch (e) { return null; } };
   setInterval(() => { if (g.hero) save(); }, 15000);
@@ -112,7 +117,7 @@
   const minimap = (x, cx, cy, R, sc, over) => {
     const z = g.z, p = g.p, N = G.GRID; if (mapDirty) { mapDirty = false; const im = bx.createImageData(N, N), d = im.data; for (let i = 0; i < N * N; i++) { if (!z.seen[i]) continue; const c = z.map.cells[i], e = !c && (z.map.cells[i - 1] || z.map.cells[i + 1] || z.map.cells[i - N] || z.map.cells[i + N]); if (c) d.set([150, 128, 108, 105], i * 4); else if (e) d.set([225, 196, 158, 235], i * 4); } bx.putImageData(im, 0, 0); }
     x.save(); x.translate(cx, cy); if (over) x.globalAlpha = O.opaco * .7; else { x.beginPath(); x.rect(-R, -R, R * 2, R * 2); x.clip(); } const px = p.x / G.CELL, pz = p.z / G.CELL; x.imageSmoothingEnabled = false; x.drawImage(base, -px * sc, -pz * sc, N * sc, N * sc); const dot = (o, c, r) => { x.fillStyle = c; x.beginPath(); x.arc((o.x / G.CELL - px) * sc, (o.z / G.CELL - pz) * sc, r, 0, 7); x.fill(); }, seen = o => z.seen[Math.floor(o.z / G.CELL) * N + Math.floor(o.x / G.CELL)];
-    for (const o of z.objs) if (o.use && !o.used && seen(o)) dot(o, o.kind === 'portal' ? '#5ab0ff' : o.kind === 'shrine' ? '#c8ff8a' : '#ffd060', 3.6); for (const m of z.mons) if (m.hp > 0 && (m.boss || (seen(m) && Math.hypot(m.x - p.x, m.z - p.z) < 26))) dot(m, m.boss ? '#ff3a1a' : m.elite ? '#ffd23a' : '#d0402e', m.boss ? 5.5 : m.elite ? 3.6 : 2); for (const d of z.drops) if (d.beam) dot(d, d.color, 3.6);
+    for (const o of z.objs) if (o.use && !o.used && seen(o)) dot(o, o.kind === 'portal' ? '#5ab0ff' : o.kind === 'shrine' ? '#c8ff8a' : o.kind === 'maldito' ? '#d06aff' : o.kind === 'evento' ? '#ffffff' : '#ffd060', o.kind === 'evento' || o.kind === 'maldito' ? 4.4 : 3.6); for (const m of z.mons) if (m.hp > 0 && (m.boss || (seen(m) && Math.hypot(m.x - p.x, m.z - p.z) < 26))) dot(m, m.color ? m.color : m.boss ? '#ff3a1a' : m.elite ? '#ffd23a' : '#d0402e', m.boss ? 5.5 : m.elite ? 3.6 : 2); for (const d of z.drops) if (d.beam) dot(d, d.color, 3.6);
     x.rotate(-p.ang + Math.PI); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -6); x.lineTo(4.4, 5); x.lineTo(0, 2.6); x.lineTo(-4.4, 5); x.fill(); x.restore();
   };
 
@@ -122,7 +127,7 @@
     const dt = Math.min(.05, (now - last) / 1000); last = now; if (dt <= 0) return;
     G.pad.poll(performance.now()); if (!g.p) { menuFrame(dt); ren.render(scene, cam); return; }
     if (!paused()) { input(); g.update(dt); if (!g.p) return; const near = g.z.mons.filter(m => m.awake && m.hp > 0).length; G.audio.tension += ((g.z.boss && !g.z.done ? 1 : Math.min(.85, near / 10)) - G.audio.tension) * dt; } else { moving = tapMove = false; tap.clear(); lockT = null; g.in.held.fill(0); }
-    camera(dt); ren.render(scene, cam); overlay(); U.frame(dt); if (O.mapa === 0 && (mapT -= dt) <= 0) { mapT = .06; const c = $('#map').getContext('2d'); c.clearRect(0, 0, 190, 190); minimap(c, 95, 95, 95, 5); }
+    camera(dt); ren.render(scene, cam); overlay(); U.frame(dt); G.dicas(dt); if (O.mapa === 0 && (mapT -= dt) <= 0) { mapT = .06; const c = $('#map').getContext('2d'); c.clearRect(0, 0, 190, 190); minimap(c, 95, 95, 95, 5); }
     fps += (1 / dt - fps) * .06; if (O.dinamica && !G.noDyn && (slowT += dt) > 1) { slowT = 0; const old = dyn; if (fps < 42 && dyn > .55) dyn -= .1; else if (fps > 57 && dyn < 1) dyn += .05; dyn = G.clamp(dyn, .5, 1); if (old !== dyn) size(); }
   };
   const loop = now => { requestAnimationFrame(loop); if (G.manual) return; const min = [0, 1000 / 61, 1000 / 31][O.limite]; if (min && now - acc < min) return; acc = now; step(now); };

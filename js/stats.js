@@ -5,7 +5,7 @@
       v: 1, name, cls, hardcore: !!hardcore, level: 1, xp: 0, gold: 60, shards: 0, maxTier: 1, kills: 0, deaths: 0, played: 0,
       equip: {}, bag: Array(50).fill(null), stash: Array(100).fill(null), passives: [], bonusPoints: 0,
       skills: {}, bar: [...G.CLASSES[cls].start], supports: ['brutal', 'impeto'],
-      orbs: { transmuta: 3, amplia: 2, alquimia: 1 }, gems: { gemaHab: 0, gemaSup: 1 }, relics: [], relicOn: {}, bestTimes: {}, legacy: { set: null, n: 0 }
+      orbs: { transmuta: 3, amplia: 2, alquimia: 1 }, gems: { gemaHab: 0, gemaSup: 1 }, relics: [], relicOn: {}, bestTimes: {}, legacy: { set: null, n: 0 }, spec: { id: null, b: [0, 0, 0] }, builds: Array(G.MAX_BUILDS).fill(null), tips: {}
     };
     for (const s of G.classSkills(cls)) h.skills[s.id] = { lvl: 1, sockets: 2, sup: [] };
     h.equip.arma = G.makeItem({ ilvl: 1, cls, slot: 'arma', rarity: 'normal' });
@@ -61,6 +61,7 @@
     }
     if (flags.has('sonhos') && !setActive) S.mores *= Math.pow(1.35, legends);
     for (const id of hero.passives) { const n = G.TREE_BY_ID[id]; if (!n) continue; addAll(n.stats); if (n.flag) flags.add(n.flag); }
+    const sp = G.specOf(hero); if (sp) { flags.add(sp.flag); for (const n of G.specNodes(hero)) { addAll(n.stats); if (n.flag) flags.add(n.flag); } }
 
     const g = k => a[k] || 0;
     a.str = g('str') + 10 + (C.attr === 'str' ? hero.level * 3 : hero.level); a.dex = g('dex') + 10 + (C.attr === 'dex' ? hero.level * 3 : hero.level); a.int = g('int') + 10 + (C.attr === 'int' ? hero.level * 3 : hero.level);

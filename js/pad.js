@@ -72,7 +72,7 @@
     const r = lay.root, q = s => [...r.querySelectorAll(s)].find(e => !e.disabled && e.offsetParent !== null), n = Object.keys(U.open).find(k => k !== 'inventario') || 'inventario';
     if (lay.id === 'menu') return q('.ch') || q('.cl1.s') || q('.btn'); if (lay.id === 'morte') return q('.btn.main'); if (lay.id[0] !== 'p') return q('.btn'); // na morte espera-se por Levantar, para um A apressado não sair da fenda
    
-    return ({ inventario: () => q('[data-a=legacy]') || q('.grid .it.new') || q('.doll .it'), habilidades: () => q('[data-a=need]') || q('.sk1.s'), mapa: () => q('[data-a=back]') || q('.rt'), opcoes: () => q('.op button,.op select,.op input') }[n] || (() => q(`.pn[data-n=${n}] .bd button`)))() || all(lay)[0];
+    return ({ inventario: () => q('[data-a=especial]') || q('[data-a=legacy]') || q('.grid .it.new') || q('.doll .it'), habilidades: () => q('[data-a=need]') || q('.sk1.s'), mapa: () => q('[data-a=back]') || q('.rt'), especial: () => q('.nd.can') || q('[data-a=spec]') || q('.nd:not(:disabled)'), builds: () => q('[data-a=bwear]') || q('[data-a=bsave]'), opcoes: () => q('.op button,.op select,.op input') }[n] || (() => q(`.pn[data-n=${n}] .bd button`)))() || all(lay)[0];
   };
   // vizinho mais próximo na direção pedida; dentro do mesmo painel sempre que houver um
   const step = (lay, dx, dy) => {
@@ -90,12 +90,12 @@
     if (cur.tagName === 'SELECT') { const n = cur.options.length; cur.selectedIndex = (cur.selectedIndex + d + n) % n; } else { const s = +cur.step * Math.max(1, Math.round((cur.max - cur.min) / cur.step / 20)); cur.value = +cur.value + d * s; }
     G.emit('sfx', 'ui'); cur.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const MAIN = ['inventario', 'habilidades', 'passivas', 'personagem'];
+  const MAIN = () => ['inventario', 'habilidades', 'passivas', ...(g.hero.level >= G.SPEC_LEVELS[0] ? ['especial'] : []), 'personagem'];
   const shoulder = (lay, d) => {
     const o = U.open, click = s => { const e = document.querySelector(s); if (e && !e.disabled) e.click(); }; if (o.opcoes) { const t = [...o.opcoes.querySelectorAll('.tabs button')], i = t.findIndex(e => e.classList.contains('s')); t[(i + d + t.length) % t.length].click(); mark(first(lay), true); return; }
     if (o.mapa) return click(`[data-a="t${d > 0 ? '+' : '-'}"]`);
-    const k = Object.keys(o); if (k.length > 1 && !k.includes('passivas') && cur) { const e = all(lay).filter(e => e.closest('.pn') !== cur.closest('.pn')), v = e.find(x => x.closest('.bd') && x.getBoundingClientRect().top >= x.closest('.bd').getBoundingClientRect().top); return mark(v || e[0]); }
-    const i = MAIN.findIndex(n => o[n]); if (i >= 0) { U.closeAll(); U.toggle(MAIN[(i + d + 4) % 4], true); }
+    const k = Object.keys(o); if (k.length > 1 && !k.includes('passivas') && cur) { const e = all(lay).filter(e => e.closest('.pn') !== cur.closest('.pn')), vis = e.filter(x => x.closest('.bd') && x.getBoundingClientRect().top >= x.closest('.bd').getBoundingClientRect().top), v = vis.find(x => x.classList.contains('it')) || vis[0]; return mark(v || e[0]); }
+    const M = MAIN(), i = M.findIndex(n => o[n]); if (i >= 0) { U.closeAll(); U.toggle(M[(i + d + M.length) % M.length], true); }
   };
   const back = lay => {
     if (lay.id === 'dica') return U.hideTip(true); if (lay.id === 'menu') { const e = $('#menu [data-m=list]'); if (e) e.click(); return; } if (lay.id === 'morte') return;

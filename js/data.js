@@ -48,19 +48,20 @@ G.CLASSES = {
   guerreiro: {
     name: 'Guerreiro', attr: 'str', attrName: 'Força', res: 'Fúria', resColor: '#d8641c', maxRes: 100, resRegen: -2,
     life: 105, desc: 'Entra no meio deles e gira. Ganha Fúria ao bater e gasta-a em golpes que partem o chão.',
+    // guard: quantas vezes mais Vida têm os guardiões contra esta classe; as que atacam de longe nunca param de bater
     tint: 0x8a4a2e, defense: 'armor', weapon: 'Machado', off: 'Escudo',
     start: ['golpe', 'martelo', null, null, null, null]
   },
   feiticeira: {
     name: 'Feiticeira', attr: 'int', attrName: 'Inteligência', res: 'Mana', resColor: '#3a7fe0', maxRes: 100, resRegen: 9,
     life: 78, desc: 'Meteoros, orbes de gelo e relâmpagos. Frágil, mas ninguém limpa uma sala mais depressa.',
-    tint: 0x3d4f9a, defense: 'es', weapon: 'Cajado', off: 'Orbe',
+    guard: 2.2, tint: 0x3d4f9a, defense: 'es', weapon: 'Cajado', off: 'Orbe',
     start: ['dardo', 'bolafogo', null, null, null, null]
   },
   cacadora: {
     name: 'Caçadora', attr: 'dex', attrName: 'Destreza', res: 'Concentração', resColor: '#6fa32c', maxRes: 100, resRegen: 5,
     life: 100, desc: 'Arco, armadilhas e sentinelas. Mata de longe e já não está lá quando eles chegam.',
-    tint: 0x3f5f3a, defense: 'evasion', weapon: 'Arco', off: 'Aljava',
+    tint: 0x3f5f3a, defense: 'evasion', guard: 2, weapon: 'Arco', off: 'Aljava',
     start: ['tiro', 'multitiro', null, null, null, null]
   }
 };
@@ -295,6 +296,7 @@ G.MONSTERS = {
   lobo:      { name: 'Lobo da Geada', life: .7, dmg: .95, speed: 6.6, r: .55, range: 1.6, atk: 1.1, xp: .9, ia: 'lobo', elem: 'gelo', pack: 1.3, nota: 'Cerca-te e salta' },
   guarda:    { name: 'Guarda Gelado', life: 1.9, dmg: 1.5, speed: 2.9, r: .65, range: 3.4, atk: 2.2, xp: 1.9, ia: 'guarda', front: .3, elem: 'gelo', pack: .5, nota: 'O escudo trava 70% do dano pela frente' },
   javali:    { name: 'Javali Podre', life: 1.6, dmg: 1.4, speed: 4, r: .75, range: 1.9, atk: 1.4, xp: 1.6, ia: 'javali', pack: .55, nota: 'Carrega a direito; se bater na parede fica tonto' },
+  ladrao:    { name: 'Ladrão de Cinza', life: 6, dmg: 0, speed: 6.3, r: .5, range: 0, atk: 9, xp: 3, ia: 'ladrao', nota: 'Foge com o saque: apanha-o antes do portal' },
   raizeiro:  { name: 'Raizeiro', life: 2, dmg: 1.1, speed: 1.8, r: .75, range: 12, atk: 2.8, xp: 2, ia: 'raizeiro', ranged: 'raiz', pack: .35, nota: 'As raízes prendem-te: rebola para te soltares' }
 };
 for (const id in G.MONSTERS) G.MONSTERS[id].id = id;

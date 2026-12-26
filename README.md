@@ -4,7 +4,7 @@ RPG de ação em 3D para o browser. O saque funciona como em Diablo 3: os conjun
 
 ## Jogar
 
-Abre `index.html` no browser. Não precisa de instalação, servidor nem compilação. Os personagens ficam gravados nesse browser; em Opções dá para copiar um código e importá-lo noutro sítio.
+Abre `index.html` no browser. Não precisa de instalação, servidor nem compilação. Os personagens ficam gravados nesse browser, com uma cópia de segurança em IndexedDB; em Opções dá para copiar um código e importá-lo noutro sítio.
 
 | Ação | Tecla |
 | --- | --- |
@@ -37,7 +37,35 @@ Sem apontar, as habilidades vão para o inimigo mais próximo. Os botões, a zon
 - **Legado:** no nível 8 escolhes um dos dois conjuntos da tua classe. As peças chegam nos níveis 8, 11, 14, 16, 18 e 20, começando pelos lugares que te faltam, e crescem contigo até ao nível 20. Os níveis estão em `G.LEGACY`.
 - **Bónus:** os de 2 e 4 peças já dão dano. O total com 6 é quase o mesmo de antes (o Véu do Inverno, por exemplo, multiplica por 7).
 - **Vestir:** o inventário mostra quanto ganhas com as peças que tens e com o conjunto completo. Um botão veste-as todas e põe as habilidades na barra. No Santuário conta também com o baú.
-- **Guardiões:** têm três fases, a 100%, 65% e 30% da Vida, e cada uma junta golpes novos. A barra amarela enche com o dano que causas, mais depressa enquanto preparam um golpe. Cheia, atordoa-os e sofrem 50% mais dano.
+- **Guardiões:** têm três fases, a 100%, 65% e 30% da Vida, e cada uma junta golpes novos. Quem causa dano para os matar em menos de 55 segundos perde parte do excesso (`wound`, em `game.js`), para a luta não acabar antes de começar. A barra amarela enche com o dano que causas, mais depressa enquanto preparam um golpe. Cheia, atordoa-os e sofrem 50% mais dano.
+
+## Especializações
+
+No nível 15 escolhes uma de duas por classe. Cada uma traz um poder próprio e três ramos de três nós. Os pontos chegam nos níveis 15, 20, 26, 32, 40 e 50 e dão para dois ramos completos. Trocar é grátis, no Santuário.
+
+| Classe | Especialização | Poder |
+| --- | --- | --- |
+| Guerreiro | Baluarte | Cada bloqueio rebenta à tua volta |
+| Guerreiro | Devastador | Cada morte dá Frenesi: mais dano e velocidade |
+| Feiticeira | Cinzeira | Qualquer acerto pode incendiar, e o fogo passa a quem está perto |
+| Feiticeira | Cronomante | Rolar abranda o tempo |
+| Caçadora | Senhora dos Lobos | Um lobo-espírito luta contigo |
+| Caçadora | Espectro | Rolar torna críticos todos os teus acertos durante 2 s |
+
+## Builds guardadas
+
+O manequim do Santuário guarda quatro builds: equipamento, barra, suportes, passivas, especialização e relíquias. Um botão troca tudo. Os itens guardados ficam marcados, não saem nas vendas em grupo e pedem confirmação antes de serem vendidos, largados ou destruídos.
+
+## Acontecimentos nas fendas
+
+Cada fenda tem um ou dois, marcados no minimapa:
+
+- **Arca Selada:** uma emboscada. Aguenta duas vagas e a arca abre-se.
+- **Sala do Tesouro:** mata os guardas e escolhe uma de três arcas (armas, armaduras ou joias).
+- **Altar Amaldiçoado:** até ao fim da fenda, os inimigos batem 30% mais e o saque tem mais 60% de raridade.
+- **Ladrão de Cinza:** foge com um saco de saque. Larga ouro a cada golpe e, se não o apanhares, abre um portal.
+
+As dicas para quem começa aparecem uma vez por personagem e desligam-se em Opções › Interface.
 
 ## Inimigos e dificuldade
 
@@ -60,6 +88,9 @@ São scripts normais, carregados por ordem em `index.html`, que partilham o obje
 | --- | --- |
 | `js/data.js` | Classes, habilidades, suportes, lendários, conjuntos, orbes, inimigos e curvas de dificuldade |
 | `js/tree.js`, `js/items.js`, `js/stats.js` | Árvore, criação de itens e cálculo de atributos. Não usam o browser |
+| `js/especial.js`, `js/builds.js` | Especializações e builds guardadas. Também não usam o browser |
+| `js/eventos.js` | Acontecimentos nas fendas |
+| `js/dicas.js` | Dicas para quem começa |
 | `js/game.js` | Combate, inimigos, guardiões, fendas e saque |
 | `js/world.js`, `js/fx.js` | Mapas e efeitos, tudo gerado por código |
 | `js/sculpt.js` | Escultor: formas suaves, esqueleto, e o material que faz de metal, couro, tecido, pele ou osso |
@@ -82,6 +113,7 @@ node tests/sets.js                 # os seis conjuntos completos em combate
 node tests/input.js                # rato, teclado, gravação e morte
 node tests/conjuntos.js            # Legado e botão de vestir, com rato, comando e toque
 node tests/guardioes.js            # cada golpe acerta em quem fica parado e deixa fugir quem reage
+node tests/novidades.js            # especializações, builds, acontecimentos e dicas
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```
