@@ -119,21 +119,21 @@
         if (chao) faces.push({ x, y, dx, dy, h, fx: cx * C, fz: cy * C, r: Math.atan2(dx, dy), tx, ty, reto: !f(x - tx, y - ty) && !f(x + tx, y + ty) && L && Rr }); }
     }
     const build = (map, mat, sombra) => { for (const b of map.values()) { const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const o = new THREE.Mesh(g, mat); o.castShadow = sombra; o.receiveShadow = true; if (!sombra) o.renderOrder = .5; root.add(o); } };
-    const mf = reg(G.surfaceMat(T.id, 'chao', cor(T.floor, 2.5 * (T.id === 'gelo' ? .55 : 1)))), mw = reg(G.surfaceMat(T.id, 'parede', cor(T.wall, 4.6 * (T.id === 'gelo' ? .62 : 1)))); mw.shadowSide = THREE.DoubleSide; build(cha, mf, false); build(mur, mw, true);
+    let mw; const muros = () => { const mf = reg(G.surfaceMat(T.id, 'chao', cor(T.floor, 2.5 * (T.id === 'gelo' ? .55 : 1)))); mw = reg(G.surfaceMat(T.id, 'parede', cor(T.wall, 4.6 * (T.id === 'gelo' ? .62 : 1)))); mw.shadowSide = THREE.DoubleSide; build(cha, mf, false); build(mur, mw, true); };
     // repetidos: guardam-se todas as posições e só se desenham os que estão à volta do herói
     const lotes = new Map(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S3 = new THREE.Vector3();
-    const poe = (id, x, z, s = 1, r = 0, y = 0, c, muro) => { const k = id + (c ?? ''); let l = lotes.get(k); if (!l) lotes.set(k, l = { id, c: c ?? (COM_COR.has(id) ? pedra : undefined), muro, m: [] }); l.m.push([x, z, M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, r), S3.set(s, s, s)).toArray()]); };
+    const poe = (id, x, z, s = 1, r = 0, y = 0, c, muro, parede) => { const k = id + (c ?? ''); let l = lotes.get(k); if (!l) lotes.set(k, l = { id, c: c ?? (COM_COR.has(id) ? pedra : undefined), muro, parede, m: [] }); l.m.push([x, z, M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, r), S3.set(s, s, s)).toArray(), s, r, y]); };
     const chamas = [], man = [], luz = [], R = G.rand;
     // muros: beirados, rodapés, pilastras, tochas e o que se pendura
     const usada = new Set();
     for (const w of faces) {
       const alto = w.h === ALTO, vis = w.dy >= 0; poe('beirado' + G.randi(0, 2), w.fx, w.fz, 1, w.r, w.h, undefined, true); if (vis) poe('rodape', w.fx, w.fz, 1, w.r, 0, undefined, true);
       if (f(w.x + w.tx, w.y + w.ty)) poe('canto', w.fx + w.tx, w.fz + w.ty, 1, 0, w.h, undefined, true);
-      if (!alto || !vis) continue; if (D.cap && Math.random() < D.cap[1]) poe(D.cap[0], w.fx, w.fz, 1, w.r, w.h, undefined);
+      if (!alto || !vis) continue; if (D.cap && Math.random() < D.cap[1]) poe(D.cap[0], w.fx, w.fz, 1, w.r, w.h, undefined, false, true);
       const k = w.dy ? w.x : w.y;
-      if (w.dy === 1 && (w.x * 5 + w.y * 3) % 7 === 0) { torches.push({ x: w.fx, z: w.fz + .3, y: 2.1 }); poe(D.tocha, w.fx, w.fz, 1, 0); usada.add(w.y * N + w.x); if (D.tocha === 'arandela') chamas.push([w.fx, 1.97, w.fz + .32, .85]); }
+      if (w.dy === 1 && (w.x * 5 + w.y * 3) % 7 === 0) { torches.push({ x: w.fx, z: w.fz + .3, y: 2.1 }); poe(D.tocha, w.fx, w.fz, 1, 0, 0, undefined, false, true); usada.add(w.y * N + w.x); if (D.tocha === 'arandela') chamas.push([w.fx, 1.97, w.fz + .32, .85]); }
       else if (w.reto && k % 4 === 0) poe('pilastra', w.fx, w.fz, 1, w.r, 0, undefined, true);
-      else if (w.reto && Math.random() < (w.dy ? .42 : .2)) { const [id, , c] = pick(D.par); poe(id, w.fx, w.fz, 1, w.r, 0, c); usada.add(w.y * N + w.x); }
+      else if (w.reto && Math.random() < (w.dy ? .42 : .2)) { const [id, , c] = pick(D.par); poe(id, w.fx, w.fz, 1, w.r, 0, c, false, true); usada.add(w.y * N + w.x); }
     }
     // pilares: cada sala tem o seu conjunto
     let tipo; m.pillars.forEach(([x, y], i) => { if (i % 4 === 0) tipo = pick(D.pil)[0]; const id = tipo === 'coluna' && T.id !== 'forja' && Math.random() < .25 ? 'colunaPartida' : tipo, X = (x + .5) * C, Z = (y + .5) * C, livre = id === 'monolito' || id === 'arvore' || id === 'colunaPartida'; poe(id, X, Z, id === 'sarcofago' ? .84 : livre ? R(.9, 1.05) : 1, livre ? R(0, 6.28) : id === 'coluna' ? G.randi(0, 3) * Math.PI / 2 : 0); if (id === 'fornalha') { luz.push([X, .95, Z + 1.05, 2.6]); man.push(['fuligem', X, Z + 1.4, 1.7]); } });
@@ -150,7 +150,7 @@
     }
     if (hub) { man.push(['fuligem', hx, hz + .4, 2.6], ['tapete', hx + 8, hz - 3.4, 1.9, 0], ['tapete', hx - 8, hz - 4.4, 1.6, 0], ['mandala', hx, hz + .4, 4.4]); luz.push([hx, .1, hz - 9, 0]); }
     else if (D.centro) for (const r of m.rooms) if (Math.random() < .5) { const [x, z] = m.center(r); (D.centro[3] ? luz : man).push(D.centro[3] ? ['estrela', x, z, D.centro[2], 0, D.centro[1]] : [D.centro[0], x, z, D.centro[2], R(0, 6), D.centro[1]]); }
-    const des = luz.filter(l => l[0] === 'estrela'); if (hub) des.push(['runas', hx, hz - 6.9, 1.7, 0, 0xc4501a]); if (man.length) root.add(G.decals(man)); if (des.length) { const d = G.decals(des.map(l => [...l.slice(0, 5), l[5] === 0x9adcff ? 0x2a5a78 : l[5]]), true); root.add(d); }
+    const des = luz.filter(l => l[0] === 'estrela'); if (G.hd) return G.hd.mundo({ m, T, hub, cha, mur, lotes, chamas, man, luz, des, torches }); muros(); if (hub) des.push(['runas', hx, hz - 6.9, 1.7, 0, 0xc4501a]); if (man.length) root.add(G.decals(man)); if (des.length) { const d = G.decals(des.map(l => [...l.slice(0, 5), l[5] === 0x9adcff ? 0x2a5a78 : l[5]]), true); root.add(d); }
     // malhas dos lotes
     const mp = reg(G.bodyMat({ prop: true, rim: .25 })), lote = [];
     for (const l of lotes.values()) { const im = keep(new THREE.InstancedMesh(G.propGeo(l.id, l.c, l.muro), l.muro ? mw : mp, l.m.length)); im.castShadow = l.muro ? /beirado|pilastra/.test(l.id) : SOMBRA.has(l.id); im.receiveShadow = true; im.frustumCulled = false; l.m.forEach((a, i) => im.instanceMatrix.array.set(a[2], i * 16)); root.add(im); lote.push([im, l.m]); }

@@ -1,6 +1,6 @@
 # Cinza Eterna
 
-RPG de ação em 3D para o browser. O saque funciona como em Diablo 3: os conjuntos e os lendários multiplicam habilidades específicas, e é o equipamento que decide com o que lutas. A configuração da personagem e as opções seguem Path of Exile 2: árvore de passivas, gemas de suporte, orbes, mapas com modificadores e filtro de saque.
+RPG de ação em HD-2D para o browser. O saque funciona como em Diablo 3: os conjuntos e os lendários multiplicam habilidades específicas, e é o equipamento que decide com o que lutas. A configuração da personagem e as opções seguem Path of Exile 2: árvore de passivas, gemas de suporte, orbes, mapas com modificadores e filtro de saque.
 
 ## Jogar
 
@@ -94,6 +94,12 @@ Cada tema tem dois inimigos só seus e um guardião próprio. O cartão da rota 
 
 Os inimigos sobem três níveis por escalão até ao 27 e um a partir daí. Acabar uma fenda depressa salta escalões, desde que o teu nível acompanhe. As curvas são `monsterLevel`, `monsterLife`, `monsterDamage` e `bossLife`, em `data.js`; quem aparece em cada tema está em `THEMES`.
 
+## Gráficos HD-2D
+
+O jogo abre em HD-2D: bonecos em pixel art num cenário 3D com luz, brilho e desfoque ao longe. As regras, os mapas e os menus são os mesmos. Em Opções › Vídeo há **Gráficos** (HD-2D ou Clássicos), o tamanho dos bonecos e o desfoque. Sem WebGL 2, o jogo usa os clássicos.
+
+Está tudo em `js/hd2d.js`. Os modelos 3D continuam a ser a fonte: cada boneco é desenhado em grande, reduzido a píxeis e guardado numa folha, até 15 vezes por segundo, e cada adereço uma vez por ângulo. As cores, as luzes e as texturas de cada tema estão em `luzTema`.
+
 ## Código
 
 São scripts normais, carregados por ordem em `index.html`, que partilham o objeto `G`.
@@ -131,7 +137,7 @@ node tests/novidades.js            # especializações, builds, acontecimentos e
 node tests/historia.js             # os cinco capítulos do princípio ao fim, e no telemóvel
 node tests/toque.js                # telemóvel, ao alto e de lado: usar tudo o que há no Santuário
 node tests/piscar.js              # a resolução automática não apaga o ecrã
-node tests/hd2d.js pc              # página de teste HD-2D (também: deitado, alto)
+node tests/hd2d.js pc              # gráficos HD-2D nos quatro temas (também: deitado, alto, classico)
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```
