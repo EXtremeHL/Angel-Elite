@@ -45,7 +45,7 @@
     if (legend) { rarity = 'lendario'; slot = G.LEGENDS[legend].slot; }
     if (rarity === 'conjunto' && slot && !G.SLOTS[slot].set) rarity = 'lendario';
     if (rarity === 'lendario' && !legend) {
-      const pool = Object.values(G.LEGENDS).filter(l => (!l.cls || l.cls === cls) && (!slot || l.slot === slot));
+      const pool = Object.values(G.LEGENDS).filter(l => !l.hist && (!l.cls || l.cls === cls) && (!slot || l.slot === slot));
       if (pool.length) { legend = G.weighted(pool, l => l.cls ? 2 : 1).id; slot = G.LEGENDS[legend].slot; } else rarity = G.SLOTS[slot].set && ilvl >= 6 ? 'conjunto' : 'raro';
     }
     if (rarity === 'conjunto') {

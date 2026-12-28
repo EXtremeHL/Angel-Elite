@@ -65,6 +65,6 @@
   G.BEASTS = {
     esqueleto: { make: esqueleto, arms: .4, wp: .35, stance: .5 }, arqueiro: { make: arqueiro, arms: .4, stance: .5, wl: .3 }, carnical: { make: carnical, lean: .75, arms: .6, stance: 1.1, beast: 1 }, brutamontes: { make: brutamontes, lean: .28, arms: .45, wide: .12, stance: .8, wp: .3, stride: .8 },
     xama: { make: xama, lean: .2, arms: .7, stance: .3, wp: 0, staff: 1, stride: .7 }, inchado: { make: inchado, wide: .22, arms: .3, stance: .4, stride: .65 }, espectro: { make: espectro, fly: 1, ghost: true, rim: .9, arms: .95, lean: .15, tail: (set, t, mv) => { set('coxaL', .15 + mv * .5 + Math.sin(t * 2.2) * .12, 0, Math.sin(t * 1.7) * .1); set('coxaR', .15 + mv * .5 + Math.sin(t * 2.2 + 1) * .12, 0, Math.sin(t * 1.7) * .1); } },
-    carrasco: { make: carrasco, wide: .12, lean: .14, arms: .5, stance: .9, wp: .5, stride: .85, rim: .6 }, matriarca: { make: matriarca, arms: 1.0, lean: .12, stance: 0, rim: .6, stride: .8 }, rei: { make: rei, arms: .4, stance: .6, wp: .12, rim: .7, stride: .75 }
+    carrasco: { make: carrasco, wide: .12, lean: .14, arms: .5, stance: .9, wp: .5, stride: .85, rim: .6 }, matriarca: { make: matriarca, arms: 1.0, lean: .12, stance: 0, rim: .6, stride: .8 }, rei: { make: rei, arms: .4, stance: .6, wp: .12, rim: .7, stride: .75 }, aurel: { make: rei, arms: .4, stance: .6, wp: .12, rim: 1, stride: .75 }
   };
 })();

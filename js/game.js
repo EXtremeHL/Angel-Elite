@@ -29,7 +29,7 @@
 
   // ------------------------------------------------------------ zonas
   const newZone = (kind, map, theme) => ({ kind, map, theme, world: G.buildWorld(map, theme, kind === 'hub'), root: new THREE.Group(), mons: [], projs: [], areas: [], drops: [], objs: [], flow: new Int32Array(G.GRID ** 2).fill(-1), flowT: 0, seen: new Uint8Array(G.GRID ** 2), t: 0 });
-  const freeZone = z => { z.world.dispose(); if (z.npc) G.disposeModel(z.npc); z.mons.forEach(m => G.disposeModel(m.model)); z.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); }); };
+  const freeZone = z => { z.world.dispose(); for (const n of [z.npc, z.iris]) if (n) G.disposeModel(n); z.mons.forEach(m => G.disposeModel(m.model)); z.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); }); };
   const leave = () => { // tira da cena a zona onde estás
     const o = g.z; if (!o) return; scene.remove(o.root); for (const q of o.projs) q.mesh && q.mesh.removeFromParent(); o.projs = []; for (const a of o.areas) a.mesh && a.mesh.removeFromParent(); o.areas = []; for (const d of o.drops) d.beam = null;
   };
@@ -53,8 +53,10 @@
       obj(z, 'altar', cx + 8.5, cz + 4.6, 'Relicário', ['relicario'], () => G.emit('open', 'relicario'), { r: 1.2 });
       obj(z, 'manequim', cx - 8.6, cz + 4.4, 'Builds guardadas', ['manequim'], () => G.emit('open', 'builds'), { r: 1, rot: .7 });
       obj(z, 'fogo', cx, cz + .4, '', ['fogueira'], null, { r: 1 });
+      obj(z, 'cronica', cx - 4.3, cz - .4, 'Crónica da Brasa', ['cronica'], () => G.emit('open', 'historia'), { r: 1, rot: .5 }); z.iris = G.heroModel('feiticeira', { peito: { rar: 'normal' }, calcas: { rar: 'normal' }, botas: { rar: 'normal' } }); z.iris.root.position.set(cx - 5.2, 0, cz - 1.3); z.iris.root.rotation.y = .6; z.root.add(z.iris.root);
       z.fire = [cx, cz + .4]; z.flick = G.flame(z.root, cx, cz + .4); z.seen.fill(1); z.spawn = [cx, cz + 4.5];
     }
+    if (g.hero.hist.cap >= G.HISTORIA.length && !g.hub.grande) { const z = g.hub, [x, y] = z.fire, a = z.flick, b = G.flame(z.root, x, y - .1, 1.75); z.grande = true; z.flick = t => { a(t); b(t); }; } // a fogueira pegou
     if (g.z && g.z.kind === 'rift') { g.z.back = [g.p.x, g.p.z]; }
     const p = g.p; swap(g.hub, ...g.hub.spawn); p.ang = Math.PI; p.life = g.S.life; p.es = g.S.es; p.flasks = [g.flaskMax(), g.flaskMax()];
     if (g.rift && g.rift.done) { freeZone(g.rift); g.rift = null; }
@@ -64,17 +66,17 @@
   g.backToRift = () => { if (g.rift) swap(g.rift, ...g.rift.back); };
   g.enterRift = route => {
     if (g.rift) { freeZone(g.rift); g.rift = null; }
-    const theme = G.THEMES.find(t => t.id === route.theme), map = G.generateMap(false), z = newZone('rift', map, theme); g.rift = z;
-    z.route = route; z.lvl = G.monsterLevel(route.tier); z.mods = {}; for (const id of route.mods) { const m = G.MAP_MODS.find(x => x.id === id); for (const k of ['life', 'dmg', 'speed', 'elites', 'density', 'res', 'heal', 'cost', 'dark', 'boss']) if (m[k]) z.mods[k] = m[k]; }
+    const theme = G.THEMES.find(t => t.id === route.theme), C = route.hist && G.HISTORIA[route.hist - 1], map = G.generateMap(false, C ? { salas: C.vazio ? 4 : 6, borda: C.vazio ? 19 : 14 } : {}), z = newZone('rift', map, theme); g.rift = z;
+    z.route = route; z.lvl = route.lvl || G.monsterLevel(route.tier); z.mods = {}; for (const id of route.mods) { const m = G.MAP_MODS.find(x => x.id === id); for (const k of ['life', 'dmg', 'speed', 'elites', 'density', 'res', 'heal', 'cost', 'dark', 'boss']) if (m[k]) z.mods[k] = m[k]; }
     z.prog = 0; let total = 0; const [sx, sz] = map.center(map.start); z.back = [sx, sz];
     const spawnAt = (r, k = 0) => { for (let i = 0; i < 40; i++) { const x = (r.x + G.rand(1, r.w - 1)) * G.CELL, y = (r.y + G.rand(1, r.h - 1)) * G.CELL; if ([-k, -k / 2, 0, k / 2, k].every(a => [-k, -k / 2, 0, k / 2, k].every(b => G.isFloor(map, x + a, y + b))) && !z.objs.some(o => Math.hypot(o.x - x, o.z - y) < 2.4)) return [x, y]; } return k ? null : map.center(r); };
     const kinds = Object.keys(theme.mons).map(id => G.MONSTERS[id]);
     leave(); g.z = z; // os monstros nascem na zona nova antes de a mostrarmos
     // os acontecimentos ficam com as salas mais espaçosas; algumas delas não levam inimigos normais
-    z.vigias = []; const livres = map.rooms.filter(r => r !== map.start).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 7).sort(() => Math.random() - .5), dono = new Map((g.forceEvents || G.rollEvents(route.tier)).map((id, i) => [livres[i], id]).filter(q => q[0])); z.events = [...dono.values()];
-    G.game.kit.lugar = r => spawnAt(r);
+    z.vigias = []; const livres = map.rooms.filter(r => r !== map.start).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 7).sort(() => Math.random() - .5), dono = new Map((C ? [] : g.forceEvents || G.rollEvents(route.tier)).map((id, i) => [livres[i], id]).filter(q => q[0])); z.events = [...dono.values()];
+    G.game.kit.lugar = r => spawnAt(r); if (C) g.hist.por(z, C);
     for (const r of map.rooms) {
-      if (r === map.start) continue; const ev = dono.get(r) && G.EVENTS[dono.get(r)]; if (ev) { ev.por(z, r); if (ev.vazia) continue; } const packs = Math.max(1, Math.round(r.w * r.h / 42 * (1 + (z.mods.density || 0))));
+      if (r === map.start) continue; const ev = dono.get(r) && G.EVENTS[dono.get(r)]; if (ev) { ev.por(z, r); if (ev.vazia) continue; } const packs = C && C.vazio ? 0 : Math.max(1, Math.round(r.w * r.h / (C ? 66 : 42) * (1 + (z.mods.density || 0))));
       for (let i = 0; i < packs; i++) {
         const K = G.weighted(kinds, k => theme.mons[k.id] * (route.tier === 1 && ['brutamontes', 'inchado', 'escoria', 'guarda', 'coveiro'].includes(k.id) ? .3 : 1)), [x, y] = spawnAt(r), elite = Math.random() < .16 * (1 + (z.mods.elites || 0)), pack = { id: Math.random() };
         const n = elite ? 4 : Math.max(1, Math.round(G.rand(3.4, 6) * (K.pack || 1)));
@@ -85,7 +87,7 @@
        if (Math.random() < .2) chest(z, ...spawnAt(r));
       for (let i = G.randi(0, 3); i > 0; i--) urn(z, ...spawnAt(r));
     }
-    z.need = total * .62; swap(z, sx, sz); g.p.ang = 0; g.p.life = g.S.life; g.p.es = g.S.es;
+    z.need = C ? Infinity : total * .62; swap(z, sx, sz); g.p.ang = 0; g.p.life = g.S.life; g.p.es = g.S.es;
     G.emit('enter', z);
   };
   // arca que só abre depois de cumprires o que ela pede: enquanto não estiver livre, chama fechada()
@@ -185,21 +187,23 @@
     if (S.flags.has('cin') && m.st.burn) { const b = m.st.burn; for (const o of z.mons) if (alive(o) && o !== m && D2(o, m) < 4.5 && !(o.st.burn && o.st.burn.d >= b.d)) { o.st.burn = { t: 3, d: b.d }; fx.burst(G.lerp(m.x, o.x, .6), 1, G.lerp(m.z, o.z, .6), 0xff8a3a, 6, { up: 4 }); wake(o); } }
     if (m.K.boom && !m.boom) { m.boom = true; fx.warn(m.x, m.z, 3, .7); later(.7, () => { fx.sphere(m.x, .8, m.z, 3, 0x9adf3a, .4); fx.burst(m.x, 1, m.z, 0x9adf3a, 30, { up: 6 }); if (D2(m, p) < 3 + p.r) hurt(m.dmg * 1.2, 'fogo'); }); }
     if (m.K.split && !m.cria) later(.35, () => { for (const s of [-1, 1]) { const c = g.spawn(m.id, m.x + s * .8, m.z + .3, { cria: true, size: .62, life: .28, awake: true }); c.dmg *= .5; c.kx = s * 5; fx.burst(c.x, .6, c.z, 0xff6a1a, 16, { up: 6 }); } });
+    if (S.flags.has('ultima') && p.cds._ult > 0) p.cds._ult = Math.max(.1, p.cds._ult - 1);
     if (m.cria) return g.gainXp(G.monsterXp(z.lvl) * .15); // o que foi invocado não dá saque nem enche a fenda
     const xp = G.monsterXp(z.lvl) * (m.boss ? 40 : m.K.xp * (m.elite === 'raro' ? 6 : m.elite ? 3 : 1)) * (1 + (z.route.bonus || 0) / 250); g.gainXp(xp);
-    if (m.boss) return bossDown(m); if (m.aoCair) return m.aoCair();
+    if (m.boss && !m.eco) return bossDown(m); if (m.aoCair) return m.aoCair();
     const w = m.elite ? 1 : .13 * m.K.xp;
     if (m.elite) { for (let i = 0; i < (m.elite === 'raro' ? 3 : 1); i++) loot(m, 3); if (Math.random() < .5) orb(m); if (Math.random() < .3) gem(m); gold(m, 3); if (Math.random() < .5) drop({ kind: 'shard', n: 2 + Math.floor(z.route.tier / 3), ...near(m) }); }
     else { if (Math.random() < w * 1.1) loot(m, 1); if (Math.random() < w * .45) orb(m); if (Math.random() < w * .17) gem(m); if (Math.random() < .28) gold(m, 1); }
     if (!z.boss) { z.prog += m.weight; if (z.prog >= z.need) callBoss(); }
   };
-  const callBoss = () => {
-    const z = g.z, p = g.p, B = G.bossOf(z.route.theme); let at = G.nearestFloor(z.map, p.x + G.rand(-6, 6), p.z - 7) || [p.x, p.z]; z.boss = 1; G.emit('banner', { t: 'O guardião acordou', s: B.name }); G.emit('sfx', 'horn'); fx.warn(at[0], at[1], 3.4, 1.8, 0xff5a1a);
-    later(1.8, () => { z.boss = g.spawn(B.id, at[0], at[1], { boss: { ...B, xp: 1 }, awake: true }); z.boss.name = B.name; fx.ring(at[0], at[1], 9, B.color, .8); fx.burst(at[0], 1, at[1], B.color, 120, { speed: 11, up: 9, time: 1 }); fx.kick(1); fx.light(at[0], 4, at[1], B.color, 260); });
+  const callBoss = (B = G.bossOf(g.z.route.theme), o = {}) => {
+    const z = g.z, p = g.p; let at = G.nearestFloor(z.map, p.x + G.rand(-6, 6), p.z - 7) || [p.x, p.z]; z.boss = 1; G.emit('banner', { t: o.titulo || 'O guardião acordou', s: o.nome || B.name }); G.emit('sfx', 'horn'); fx.warn(at[0], at[1], 3.4, 1.8, 0xff5a1a);
+    const q = g.time + 1.8; z.vigias.push(() => { if (g.time < q) return false; z.boss = g.spawn(B.id, at[0], at[1], { boss: { ...B, xp: 1 }, awake: true, life: o.life }); z.boss.name = o.nome || B.name; if (o.feito) o.feito(z.boss); fx.ring(at[0], at[1], 9, B.color, .8); fx.burst(at[0], 1, at[1], B.color, 120, { speed: 11, up: 9, time: 1 }); fx.kick(1); fx.light(at[0], 4, at[1], B.color, 260); return true; });
   };
   const bossDown = m => {
     const z = g.z, h = g.hero, t = z.route.tier; z.done = true; fx.kick(1.2); fx.burst(m.x, 2, m.z, 0xffc04a, 200, { speed: 13, up: 13, time: 1.4 }); fx.ring(m.x, m.z, 14, 0xffc04a, 1);
     for (const o of z.mons) if (o.sum && alive(o)) { o.hp = 0; o.dead = true; o.dt = 0; }
+    if (z.hist) { for (let i = 0; i < 4; i++) loot(m, 5); gold(m, 10); orb(m); gem(m); drop({ kind: 'shard', n: 6 + t * 2, ...near(m) }); return g.hist.fim(z, m); }
     let up = z.t < 120 ? 3 : z.t < 300 ? 2 : 1; while (up > 1 && G.monsterLevel(t + up) > h.level * 1.25 + 4) up--; const first = t >= h.maxTier; if (first) h.maxTier = t + up; h.bestTimes[t] = Math.min(h.bestTimes[t] || 1e9, Math.round(z.t));
     for (let i = 0; i < 5; i++) loot(m, 6); gold(m, 12); orb(m); orb(m); drop({ kind: 'gem', id: 'gemaHab', n: 1, ...near(m) }); if (first || Math.random() < .5) drop({ kind: 'gem', id: 'gemaSup', n: 1, ...near(m) }); drop({ kind: 'shard', n: 8 + t * 2, ...near(m) });
     // cada guardião larga pelo menos um item que manda na build; no início, de uma habilidade que já possas usar
@@ -351,7 +355,10 @@
   };
   const nearest = g.nearest = (x, y, r) => { let b = null, bd = r; for (const m of g.z.mons) if (alive(m)) { const d = Math.hypot(m.x - x, m.z - y) - m.r; if (d < bd && (d < 4 || G.sight(g.z.map, x, y, m.x, m.z))) { bd = d; b = m; } } return b; };
 
+  // Coração da Última Brasa: onda de fogo de vez em quando, só com alguém para queimar
+  const ultima = () => { const p = g.p; if (p.cds._ult > 0 || p.life <= 0 || !g.z.mons.some(m => alive(m) && m.awake && D2(m, p) < 6 + m.r)) return; p.cds._ult = 5; fx.ring(p.x, p.z, 6.5, 0xff8a3a, .5); fx.burst(p.x, .6, p.z, 0xffa04a, 40, { speed: 9, up: 4, time: .6 }); fx.light(p.x, 2, p.z, 0xff8a3a, 130); g.heal(g.S.life * .05, true); area(p.x, p.z, 6.5, proprio('_ult', 1.5, 'fogo'), 1, { quiet: true }); };
   const player = dt => {
+    if (g.S.flags.has('ultima')) ultima();
     const p = g.p, S = g.S, n = g.in, z = g.z, F = S.flags; p.t += dt; p.moving = false; p.inv = Math.max(0, (p.inv || 0) - dt); p.hurtT = Math.max(0, (p.hurtT || 0) - dt); p.still += dt;
     for (const k in p.cds) if (p.cds[k] > 0) p.cds[k] -= dt * (p.buffs.cro && k[0] !== '_' && F.has('cro1') ? 2 : 1); for (const k in p.buffs) if ((p.buffs[k] -= dt) <= 0) delete p.buffs[k]; if (!p.buffs.fren) p.fren = 0; for (const k in p.elemT) p.elemT[k] -= dt; for (const k in p.comCd) p.comCd[k] -= dt;
     const M = p.model; if (p.life <= 0) { M.root.rotation.x = Math.max(-1.5, M.root.rotation.x - dt * 5); M.root.position.set(p.x, .15, p.z); return; }
@@ -381,7 +388,7 @@
     // objetos sólidos do santuário
     for (const o of z.objs) if (!o.used && o.kind !== 'urn' && o.kind !== 'chest' && o.kind !== 'evento') { const d = D2(o, p), m = o.r * .8 + p.r; if (d < m && d > .01 && !(p.act && p.act.lock)) { const nx = (p.x - o.x) / d, nz = (p.z - o.z) / d, s = p.moving ? sp * dt * (Math.sin(p.ang) * -nz + Math.cos(p.ang) * nx < 0 ? -1 : 1) : 0; G.moveCircle(z.map, p, nx * (m - d) - nz * s, nz * (m - d) + nx * s); } }
     M.root.position.set(p.x, 0, p.z); if (anim !== 'spin') { let da = ((p.ang - M.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; M.root.rotation.y += da * Math.min(1, dt * 18); }
-    if (g.z.npc) G.animate(g.z.npc, { t: g.time, moving: false, act: -1 }, dt);
+    if (g.z.npc) G.animate(g.z.npc, { t: g.time, moving: false, act: -1 }, dt); if (g.z.iris) G.animate(g.z.iris, { t: g.time + 2, moving: false, act: -1 }, dt);
     M.root.visible = !(p.act && p.act.id === 'sombra'); G.animate(M, { t: p.t, moving: p.moving, act, anim, speed: sp / 6.6 }, dt);
     if (M.mat.emissive) { const v = p.buffs.veu ? .22 : 0, q = p.fren * .012; M.mat.emissive.setRGB(p.hurtT * 2 + v * .8 + q, v * .5, v * 1.5); } if (p.fren && Math.random() < dt * p.fren) fx.burst(p.x, 1.2, p.z, 0xff5a2a, 1, { up: 2.5, g: 1, speed: 1, size: .5 }); wolves(dt);
     // mapa descoberto e apanhar o que está perto
@@ -597,12 +604,12 @@
   };
 
   // o que os acontecimentos precisam de usar
-  g.kit = { D2, alive, obj, arca, urna: urn, later, note, loot, gold, orb, gem, drop, near, ilvl, mf, hurt, strike, steer, face, WILD };
+  g.kit = { D2, alive, obj, arca, urna: urn, later, note, loot, gold, orb, gem, drop, near, ilvl, mf, hurt, strike, steer, face, WILD, callBoss, portalAt };
 
   g.update = dt => {
     if (!g.p || !g.z) return; g.time += dt; const z = g.z; if (z.kind === 'rift' && !z.done && g.p.life > 0) z.t += dt; g.hero.played += dt;
     const tm = timers; timers = []; for (const t of tm) if ((t.t -= dt) <= 0) { if (t.z === g.z) t.f(); } else timers.push(t);
-    player(dt); if (!g.z || g.z !== z) return; if (z.mons.length) monsters(dt); if (z.vigias && z.vigias.length && (z.vt = (z.vt || 0) - dt) <= 0) { z.vt = .4; z.vigias = z.vigias.filter(f => !f()); } projectiles(dt); areas(dt);
+    player(dt); if (!g.z || g.z !== z) return; if (z.mons.length) monsters(dt); if (z.vigias && z.vigias.length && (z.vt = (z.vt || 0) - dt) <= 0) { z.vt = .4; const L = z.vigias; z.vigias = []; const fica = L.filter(f => !f()); z.vigias = [...fica, ...z.vigias]; } projectiles(dt); areas(dt);
     for (const d of z.drops) { d.t += dt; if (d.t < .4) d.mesh.position.y = Math.sin(d.t / .4 * Math.PI) * 1.6; else { d.mesh.position.y = d.kind === 'orb' || d.kind === 'gem' || d.kind === 'shard' ? .15 + Math.sin(d.t * 3) * .1 : 0; if (d.kind !== 'gold' && d.kind !== 'item') d.mesh.rotation.y += dt * 2; } } if (z.drops.some(d => d.gone)) z.drops = z.drops.filter(d => !d.gone);
     for (const o of z.objs) { if (o.tampa && o.used && o.tampa.rotation.x > -1.9) o.tampa.rotation.x = Math.max(-1.9, o.tampa.rotation.x - dt * 6); if (o.swirl) { if (Math.random() < dt * 16) fx.burst(o.x + G.rand(-1, 1), G.rand(.5, 2.6), o.z, o.color, 1, { speed: .6, up: 1.5, g: 1, size: .5, time: .9 }); } if ((o.kind === 'shrine' || o.kind === 'maldito') && !o.used && Math.random() < dt * 8) fx.burst(o.x, 1.8, o.z, o.color, 1, { up: 2, g: 1, speed: .5 }); if (o.kind === 'altar') o.mesh.rotation.y += dt * .4; }
     if (z.flick) z.flick(g.time);

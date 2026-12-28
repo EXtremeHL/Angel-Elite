@@ -32,6 +32,20 @@ Liga-o e carrega num botão qualquer: o jogo muda de modo sozinho e volta ao rat
 
 Sem apontar, as habilidades vão para o inimigo mais próximo. Os botões, a zona morta, a vibração e os símbolos mudam-se em Opções › Comando.
 
+## Modo história
+
+Cinco capítulos de 2 a 3 minutos, na **Crónica da Brasa**, ao lado da fogueira do Santuário. Os inimigos acompanham o teu nível, por isso serve para começar ou para uma personagem já feita. Uma seta dourada aponta o caminho.
+
+| Capítulo | O que fazes | Fica para sempre |
+| --- | --- | --- |
+| 1. A Chama Roubada | Acendes três fogueiras | +2 pontos de passivas |
+| 2. Os Presos da Forja | Matas os carcereiros e soltas três ferreiros | +10% de dano |
+| 3. A Noite Mais Longa | Defendes um lume durante 40 segundos | +8% de Vida, +5% às resistências |
+| 4. O Bosque Faminto | Caças três arautos | +20% de cargas de frasco, +5% de velocidade |
+| 5. A Última Brasa | Enfrentas dois ecos e Aurel | +2 pontos de passivas e o Coração da Última Brasa |
+
+Cada capítulo dá também um item à escolha entre três, mais de meio nível de experiência e abre as fendas até ao teu nível. As recompensas são uma vez por personagem; repetir dá só o saque do guardião. Os textos e os números estão em `G.HISTORIA`, em `data.js`; os objetivos, em `historia.js`.
+
 ## Conjuntos e guardiões
 
 - **Legado:** no nível 8 escolhes um dos dois conjuntos da tua classe. As peças chegam nos níveis 8, 11, 14, 16, 18 e 20, começando pelos lugares que te faltam, e crescem contigo até ao nível 20. Os níveis estão em `G.LEGACY`.
@@ -114,6 +128,7 @@ node tests/input.js                # rato, teclado, gravação e morte
 node tests/conjuntos.js            # Legado e botão de vestir, com rato, comando e toque
 node tests/guardioes.js            # cada golpe acerta em quem fica parado e deixa fugir quem reage
 node tests/novidades.js            # especializações, builds, acontecimentos e dicas
+node tests/historia.js             # os cinco capítulos do princípio ao fim, e no telemóvel
 node tests/toque.js                # telemóvel, ao alto e de lado: usar tudo o que há no Santuário
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas

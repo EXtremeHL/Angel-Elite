@@ -212,6 +212,8 @@ G.LEGENDS = {
   sonhos:    { name: 'Legado dos Sonhos', slot: 'amuleto', flag: 'sonhos', text: 'Sem bónus de conjunto ativos, cada lendário equipado dá 35% mais dano.' },
   avarento:  { name: 'Aro do Avarento', slot: 'anel', flag: 'avarento', stats: { ouro: 100 }, text: '+100% de ouro. Apanhar ouro cura 3% da Vida.' },
   vigilia:   { name: 'Cinta da Vigília', slot: 'cinto', flag: 'vigilia', text: 'Quando um golpe te mataria, ficas com 40% da Vida. Uma vez a cada 60 segundos.' },
+  // só se ganha no fim da história
+  ultima:    { name: 'Coração da Última Brasa', slot: 'amuleto', flag: 'ultima', hist: true, stats: { dano: 15, vidaPct: 8 }, text: '+15% de dano e +8% de Vida. A cada 5 segundos, com inimigos por perto, uma onda de fogo sai de ti e cura-te 5% da Vida. Cada morte encurta a espera 1 segundo.' },
   gelida:    { name: 'Coroa do Inverno Breve', slot: 'elmo', flag: 'gelida', text: 'Causas 60% mais dano a inimigos congelados ou abrandados.' }
 };
 for (const id in G.LEGENDS) G.LEGENDS[id].id = id;
@@ -314,6 +316,23 @@ G.BOSSES = [
   { id: 'cervo', name: 'Cernos, Senhor da Galhada', color: 0x5a9a3a, moves: [['roots', 'charge', 'sweep'], ['stampede', 'adds'], ['storm']], adds: ['carnical', 'javali'], el: 'raio', cor: 0xa8f05a }
 ];
 G.bossOf = theme => G.BOSSES.find(b => b.id === G.THEMES.find(t => t.id === theme).boss);
+
+// ---------------------------------------------------------------- história
+// Cinco capítulos curtos. Cada um tem um objetivo próprio, um guardião e uma bênção que fica para sempre (stats ou pontos de passivas).
+G.AUREL = { id: 'aurel', name: 'Aurel, a Cinza Eterna', color: 0xff8a3a, moves: [['slam', 'sweep', 'nova'], ['meteors', 'blink'], ['cross', 'ring']], adds: ['esqueleto'], el: 'fogo', cor: 0xff7a2a };
+G.HISTORIA = [
+  { nome: 'A Chama Roubada', theme: 'cripta', lvl: 1, tipo: 'fogueiras', alvo: 3, conta: 'Fogueiras', meta: 'Acende as três fogueiras da cripta', sinopse: 'A fogueira do Santuário é a última do mundo e está a morrer. Quatro guardiões roubaram-lhe pedaços. A Matriarca tem o primeiro.', bencao: 'Brasa da Memória', da: '+2 pontos de passivas', pontos: 2,
+    inicio: [['iris', 'A Matriarca foge da luz. Acende as três fogueiras e ela tem de vir ter contigo.']], passo: [['iris', 'Uma. Ela já sabe que cá estás.'], ['iris', 'Falta uma. Ouves as patas no teto?']], guarda: ['Matriarca', 'Tão quente. Dá cá!'], fim: [['iris', 'O primeiro pedaço. Fica contigo e torna-te mais forte.'], ['cinza', 'Devias tê-la deixado apagar-se.']] },
+  { nome: 'Os Presos da Forja', theme: 'forja', lvl: 4, tipo: 'presos', alvo: 3, conta: 'Ferreiros livres', meta: 'Mata os carcereiros e solta os três ferreiros', sinopse: 'Oriel fechou os últimos ferreiros nas próprias jaulas que eles fizeram. Quer que forjem correntes até não haver mais ferro.', bencao: 'Brasa da Forja', da: '+10% de dano', stats: { dano: 10 },
+    inicio: [['iris', 'Há três ferreiros vivos aqui dentro. O carcereiro de cada um tem a chave.']], passo: [['ferreiro', 'Obrigado! Leva isto, foi o último que forjei.'], ['ferreiro', 'Ele recebe ordens de uma voz. Ouvimo-la à noite.']], guarda: ['Oriel', 'Ninguém sai sem cumprir a pena.'], fim: [['ferreiro', 'Vamos para o Santuário. Já não havia fogo assim há anos.'], ['cinza', 'Mais lenha para arder menos tempo.']] },
+  { nome: 'A Noite Mais Longa', theme: 'gelo', lvl: 7, tipo: 'vigilia', alvo: 40, conta: 'Aguenta', meta: 'Acende o lume e defende-o durante 40 segundos', sinopse: 'O Rei Sem Inverno jurou proteger a brasa. Congelou-a para ela nunca acabar, e com ela congelou toda a gente.', bencao: 'Brasa da Vigília', da: '+8% de Vida e +5% a todas as resistências', stats: { vidaPct: 8, rAll: 5 },
+    inicio: [['iris', 'Há um lume apagado no meio da catedral. Acende-o e não te afastes dele: eles vêm todos.']], passo: [], guarda: ['O Rei', 'Apaga isso. O que não arde não morre.'], fim: [['iris', 'Ele só tinha medo do fim. A voz não. A voz quer que acabe.']] },
+  { nome: 'O Bosque Faminto', theme: 'bosque', lvl: 10, tipo: 'caca', alvo: 3, conta: 'Arautos', meta: 'Caça os três arautos de Cernos', sinopse: 'Cernos engoliu o quarto pedaço, e o bosque apodrece à volta dele. Só sai da toca se lhe matarem os arautos.', bencao: 'Brasa da Raiz', da: '+20% de cargas de frasco e +5% de velocidade', stats: { frasco: 20, mov: 5 },
+    inicio: [['iris', 'Três arautos guardam a toca de Cernos. Segue a seta e caça-os.']], passo: [['iris', 'Um a menos. O chão tremeu.'], ['cinza', 'Volta para trás. Lá fora já não há ninguém para aquecer.']], guarda: ['Cernos', 'Tenho fome. Tenho tanta fome.'], fim: [['iris', 'Estão os quatro. E eu já sei de quem é a voz: Aurel, o primeiro que guardou esta fogueira.']] },
+  { nome: 'A Última Brasa', theme: 'cripta', lvl: 13, tipo: 'piras', alvo: 3, conta: 'Piras', meta: 'Acende as três piras e enfrenta Aurel', sinopse: 'Aurel guardou o fogo mil anos à espera de quem o rendesse. Ninguém veio. Agora quer que tudo descanse, a começar pelo fogo.', bencao: 'A Última Brasa', da: '+2 pontos de passivas e o Coração da Última Brasa', pontos: 2, vazio: true,
+    inicio: [['iris', 'Cada pira que acenderes acorda uma memória dele. A terceira acorda-o a ele.']], passo: [['cinza', 'A Matriarca pediu-me calor. Eu dei-lho.'], ['cinza', 'O Rei pediu-me tempo. Também lho dei.']], guarda: ['Aurel', 'Mil anos a soprar uma brasa. Deixa-a dormir.'], fim: [['Aurel', 'Está quente. Já me tinha esquecido.'], ['iris', 'A fogueira pegou. Agora é tua, e não a guardas sem companhia.']] }
+];
+G.tierDe = l => { let t = 1; while (G.monsterLevel(t + 1) <= l) t++; return t; };
 
 // ---------------------------------------------------------------- fendas
 G.THEMES = [

@@ -72,7 +72,7 @@
     const r = lay.root, q = s => [...r.querySelectorAll(s)].find(e => !e.disabled && e.offsetParent !== null), n = Object.keys(U.open).find(k => k !== 'inventario') || 'inventario';
     if (lay.id === 'menu') return q('.ch') || q('.cl1.s') || q('.btn'); if (lay.id === 'morte') return q('.btn.main'); if (lay.id[0] !== 'p') return q('.btn'); // na morte espera-se por Levantar, para um A apressado não sair da fenda
    
-    return ({ inventario: () => q('[data-a=especial]') || q('[data-a=legacy]') || q('.grid .it.new') || q('.doll .it'), habilidades: () => q('[data-a=need]') || q('.sk1.s'), mapa: () => q('[data-a=back]') || q('.rt'), especial: () => q('.nd.can') || q('[data-a=spec]') || q('.nd:not(:disabled)'), builds: () => q('[data-a=bwear]') || q('[data-a=bsave]'), opcoes: () => q('.op button,.op select,.op input') }[n] || (() => q(`.pn[data-n=${n}] .bd button`)))() || all(lay)[0];
+    return ({ inventario: () => q('[data-a=especial]') || q('[data-a=legacy]') || q('.grid .it.new') || q('.doll .it'), habilidades: () => q('[data-a=need]') || q('.sk1.s'), mapa: () => q('[data-a=back]') || q('.rt'), especial: () => q('.nd.can') || q('[data-a=spec]') || q('.nd:not(:disabled)'), historia: () => q('[data-a=hesc]') || q('[data-a=back]') || q('.cap.ja .btn') || q('[data-a=hgo]'), builds: () => q('[data-a=bwear]') || q('[data-a=bsave]'), opcoes: () => q('.op button,.op select,.op input') }[n] || (() => q(`.pn[data-n=${n}] .bd button`)))() || all(lay)[0];
   };
   // vizinho mais próximo na direção pedida; dentro do mesmo painel sempre que houver um
   const step = (lay, dx, dy) => {

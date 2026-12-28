@@ -6,17 +6,18 @@
   G.worldTextures = textures;
 
   // ------------------------------------------------------------ plano (sem gráficos)
-  G.generateMap = hub => {
-    const cells = new Uint8Array(N * N), rooms = [], at = (x, y) => cells[y * N + x];
+  G.generateMap = (hub, o = {}) => { // o.salas e o.borda: mapas mais pequenos para a história
+    const quer = o.salas || 13, B = o.borda || 3, cells = new Uint8Array(N * N), rooms = [], at = (x, y) => cells[y * N + x];
     const carve = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x > 1 && y > 1 && x < N - 2 && y < N - 2) cells[y * N + x] = 1; };
     if (hub) { rooms.push({ x: 30, y: 31, w: 15, h: 12 }); carve(30, 31, 15, 12); carve(35, 28, 5, 3); }
     else {
       let tries = 0;
-      while (rooms.length < 13 && tries++ < 900) {
-        const w = G.randi(8, 14), h = G.randi(8, 13), x = G.randi(3, N - w - 4), y = G.randi(3, N - h - 4);
+      while (rooms.length < quer && tries++ < 900) {
+        const w = G.randi(8, 14), h = G.randi(8, 13), x = G.randi(B, N - w - B - 1), y = G.randi(B, N - h - B - 1);
         if (rooms.some(r => x < r.x + r.w + 3 && r.x < x + w + 3 && y < r.y + r.h + 3 && r.y < y + h + 3)) continue;
         rooms.push({ x, y, w, h });
       }
+      if (o.salas && rooms.length < o.salas) return G.generateMap(false, o); // não couberam: tenta outra vez
       for (const r of rooms) { // cantos partidos, para as salas não serem todas caixas; os corredores abrem-se depois
         carve(r.x, r.y, r.w, r.h); if (Math.random() < .35) continue; const k = G.randi(1, 2);
         for (const [cx, cy, sx, sy] of [[r.x, r.y, 1, 1], [r.x + r.w - 1, r.y, -1, 1], [r.x, r.y + r.h - 1, 1, -1], [r.x + r.w - 1, r.y + r.h - 1, -1, -1]]) for (let i = 0; i < k; i++) for (let j = 0; j < k - i; j++) cells[(cy + j * sy) * N + cx + i * sx] = 0;
@@ -25,7 +26,7 @@
       const hall = (a, b) => { let [x, y] = mid(a); const [tx, ty] = mid(b), first = Math.random() < .5; const goX = () => { while (x !== tx) { carve(x - 1, y - 1, 3, 3); x += Math.sign(tx - x); } }, goY = () => { while (y !== ty) { carve(x - 1, y - 1, 3, 3); y += Math.sign(ty - y); } }; if (first) { goX(); goY(); } else { goY(); goX(); } carve(x - 1, y - 1, 3, 3); };
       const inTree = [rooms[0]], rest = rooms.slice(1);
       while (rest.length) { let best = null; for (const a of inTree) for (const b of rest) { const d = dist(a, b); if (!best || d < best.d) best = { a, b, d }; } hall(best.a, best.b); inTree.push(best.b); rest.splice(rest.indexOf(best.b), 1); }
-      for (let i = 0; i < 3; i++) hall(G.pick(rooms), G.pick(rooms));
+      for (let i = 0; i < (o.salas ? 1 : 3); i++) hall(G.pick(rooms), G.pick(rooms));
     }
     // pilares: só no interior das salas, e nunca a tapar o centro
     const pillars = [];

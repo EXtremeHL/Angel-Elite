@@ -8,7 +8,7 @@
   const L = [
     ['vida', 1, () => rift() && g.p.life > 0 && g.p.life < g.S.life * .55 && g.p.flasks[0] >= 20, () => `Perdeste Vida. ${k('vida', 'O frasco vermelho')} bebe o frasco. Ele volta a encher com cada inimigo que matas.`, () => bebeu || g.p.life > g.S.life * .9],
     ['guardiao', 1, () => g.z.boss && g.z.boss.hp > 0, () => 'O guardião pinta de vermelho o chão onde vai bater. Sai de lá e bate-lhe a seguir: a barra amarela por baixo da Vida dele enche-se, e quando fica cheia ele pára.', 16],
-    ['fim', 1, () => rift() && g.z.done, () => `Fenda fechada. Apanha o que caiu e entra no portal azul para voltares ao Santuário.`, () => !rift()],
+    ['fim', 1, () => rift() && !g.z.hist && g.z.done, () => `Fenda fechada. Apanha o que caiu e entra no portal azul para voltares ao Santuário.`, () => !rift()],
     ['ladrao', 0, () => rift() && g.z.mons.some(m => m.id === 'ladrao' && m.awake && m.hp > 0), () => 'O Ladrão de Cinza foge com um saco de saque. Larga ouro a cada golpe; apanha-o antes que abra o portal.', () => !g.z.mons.some(m => m.id === 'ladrao' && m.hp > 0)],
     ['maldito', 0, () => rift() && perto(o => o.kind === 'maldito'), () => 'Um altar amaldiçoado. Se lhe tocares, os inimigos batem 30% mais até ao fim da fenda e o saque vem com mais 60% de raridade. Podes deixá-lo em paz.', 12],
     ['evento', 0, () => rift() && perto(o => o.kind === 'evento' && /^(Arca Selada|Armas|Armaduras|Joias)$/.test(o.label)), () => g.z.objs.some(o => o.kind === 'evento' && o.label === 'Arca Selada' && D(o, g.p) < 14) ? 'Uma arca selada numa sala vazia. Vale a pena, mas prepara-te antes de lhe tocares.' : 'Uma sala do tesouro. Mata os guardas e escolhe uma das três arcas; as outras duas desfazem-se.', 10],
@@ -17,8 +17,9 @@
     ['rolar', 1, () => rift() && g.hero.kills >= 6, () => `${k('esquiva', 'Rolar')} rola, e enquanto rolas nada te acerta. Usa-o para saíres dos círculos vermelhos.`, () => rolou, 25],
     ['saque', 1, () => !(g.z.boss && !g.z.done) && g.hero.bag.some(i => i && i.fresh), () => `Apanhaste um item. ${k('inventario', 'Inventário')} abre a mochila: uma seta verde quer dizer que é melhor do que o que trazes.`, () => U.open.inventario, 30],
     ['passiva', 1, () => !(g.z.boss && !g.z.done) && G.passivePoints(g.hero) > 0 && g.hero.level > 1, () => `Subiste de nível e tens um ponto. ${k('passivas', 'Passivas')} abre a árvore, onde o gastas.`, () => U.open.passivas || !G.passivePoints(g.hero), 30],
-    ['encher', 1, () => rift() && !g.z.boss && !g.z.done && g.z.prog > g.z.need * .3, () => 'A barra por baixo do mapa enche com cada morte. Quando chegar ao fim, o guardião acorda.', 12],
-    ['andar', 1, () => !rift() && g.hero.maxTier === 1, () => `Anda com ${andar()} até ao <b>Portal das Fendas</b>, ao fundo, ${toque() ? 'e carrega em <b>Usar</b>' : 'e abre-o'}.`, () => rift()],
+    ['seta', 1, () => rift() && !!g.z.guia && !g.z.boss, () => 'Segue a seta dourada: ela leva-te ao próximo objetivo da história. O texto por baixo do mapa diz o que falta.', 11],
+    ['encher', 1, () => rift() && !g.z.hist && !g.z.boss && !g.z.done && g.z.prog > g.z.need * .3, () => 'A barra por baixo do mapa enche com cada morte. Quando chegar ao fim, o guardião acorda.', 12],
+    ['andar', 1, () => !rift() && g.hero.maxTier === 1 && !g.hero.hist.cap, () => `Anda com ${andar()} até à <b>Crónica da Brasa</b>, à esquerda da fogueira, ${toque() ? 'e carrega em <b>Usar</b>' : 'e abre-a'} para começar a história. O <b>Portal das Fendas</b>, ao fundo, é o combate livre.`, () => rift()],
     ['segunda', 1, () => !rift() && g.hero.maxTier > 1, () => 'Aqui podes gastar o que trouxeste: a Mercadora vende e aposta, o Relicário guarda poderes de lendários. No portal já tens um escalão mais difícil.', 20]
   ];
   let on = null, t = 0, wait = 2, html = ''; const visto = id => { g.hero.tips[id] = 1; };
