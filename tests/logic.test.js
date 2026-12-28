@@ -119,3 +119,5 @@ test('curva: uma build de conjunto mata, uma sem conjunto sofre', () => {
       const S = G.compute(h); console.log(`     ${set.padEnd(9)} nv ${String(lvl).padStart(2)}  segundos por inimigo: raro ${(life / raw.dps).toFixed(2)}  conjunto ${six || '-'}  vida ${S.life}+${S.es} golpes ${((S.life + S.es) / (G.monsterDamage(lvl) * (1 - S.mitig))).toFixed(0)}`);
     }
 });
+
+test('index.html tem a versão certa de cada ficheiro', () => { require('child_process').execFileSync(process.execPath, [path.join(__dirname, '../versoes.js'), '--ver']); });

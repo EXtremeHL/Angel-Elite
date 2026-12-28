@@ -127,6 +127,8 @@ Para acrescentar um lendário ou conjunto, junta-o a `LEGENDS` ou `SETS` em `dat
 
 ## Testes
 
+Antes de cada commit corre `node versoes.js`: põe em `index.html` a versão de cada ficheiro, para nenhum browser juntar ficheiros novos com antigos.
+
 ```
 node tests/logic.test.js           # regras, itens, árvore e curva de dificuldade
 node tests/sets.js                 # os seis conjuntos completos em combate
