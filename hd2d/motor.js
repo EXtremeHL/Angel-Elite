@@ -151,7 +151,7 @@
     prepara(); const agora = performance.now(), dt = Math.min(.05, (agora - ant) / 1000) || .016; ant = agora; const D = G.manual ? .033 : dt; fu.t.value += D; const t = fu.t.value, p = g.p; mundoAlt.value = P.H / (2 * Math.tan(cam.fov * Math.PI / 360));
     // apaga as luzes do desenho antigo (a do jogo continua a mandar nelas, mas não contam)
     for (const o of scene.children) if (o.isLight) o.visible = false; nevoa.fogN.value = scene.fog.near + 6; nevoa.fogF.value = scene.fog.far + 8; scene.fog.near += 6; scene.fog.far += 8;
-    for (const l of luzes) { const s = Math.floor(t * 12), k = 1 + l.tr * (Math.sin(s * 1.7 + l.x) * .6 + Math.sin(s * 2.9 + l.z) * .4); l.i += (l.base * k - l.i) * Math.min(1, D * 14); l.l.intensity = l.i; }
+    for (const l of luzes) { l.i = l.base * (1 + l.tr * .2 * Math.sin(t * 1.4 + l.x)); l.l.intensity = l.i; } // luz calma: a chama mexe, o chão não pisca
     for (let i = 0; i < mundo.raios.length; i++) mundo.raios[i].material.opacity = .12 + Math.sin(t * .4 + i * 2) * .035;
     const A = atores[0]; if (A.model !== p.model) { A.model = p.model; A.t = 9; HD.cara && HD.cara(); } A.x = p.x; A.z = p.z;
     for (const d of dum) { d.tt += D; if ((d.muda -= D) < 0) { d.muda = R(.8, 2.6); d.ang += R(-1.4, 1.4); } const e = d; if (!G.moveCircle(g.z.map, e, Math.sin(d.ang) * d.v * D, Math.cos(d.ang) * d.v * D) || Math.hypot(d.x - mundo.cx, d.z - mundo.cz - .4) < 1.8) d.ang += 2.4; }
