@@ -130,13 +130,18 @@
   };
 
   // ------------------------------------------------------------ ciclo
-  let last = performance.now(), fps = 60, slowT = 0, acc = 0, mapT = 0;
+  let last = performance.now(), fps = 60, slowT = -2, teto = 1, acc = 0, mapT = 0;
+  // resolução conforme a fluidez. Tem de ser antes de desenhar: mudar o tamanho apaga o ecrã, e depois de desenhar via-se um piscar preto
+  const ajusta = dt => {
+    fps += (1 / dt - fps) * .06; if (!O.dinamica || G.noDyn || (slowT += dt) <= 1) return; slowT = 0; const old = dyn; teto = Math.min(1, teto + .01);
+    if (fps < 42 && dyn > .55) { teto = Math.max(.5, dyn - .05); dyn -= .1; } else if (fps > 57 && dyn < teto - .01) dyn = Math.min(teto, dyn + .05); // só volta devagar ao ponto onde já faltou, para não andar para cima e para baixo
+    dyn = G.clamp(dyn, .5, 1); if (old !== dyn) size();
+  };
   const step = now => { // exposto para os testes poderem avançar o tempo sem esperar por ele
     const dt = Math.min(.05, (now - last) / 1000); last = now; if (dt <= 0) return;
     G.pad.poll(performance.now()); if (!g.p) { menuFrame(dt); ren.render(scene, cam); return; }
     if (!paused()) { input(); g.update(dt); if (!g.p) return; const near = g.z.mons.filter(m => m.awake && m.hp > 0).length; G.audio.tension += ((g.z.boss && !g.z.done ? 1 : Math.min(.85, near / 10)) - G.audio.tension) * dt; } else { moving = tapMove = false; tap.clear(); lockT = null; g.in.held.fill(0); }
-    camera(dt); ren.render(scene, cam); overlay(); U.frame(dt); G.dicas(dt); if (O.mapa === 0 && (mapT -= dt) <= 0) { mapT = .06; const c = $('#map').getContext('2d'); c.clearRect(0, 0, 190, 190); minimap(c, 95, 95, 95, 5); }
-    fps += (1 / dt - fps) * .06; if (O.dinamica && !G.noDyn && (slowT += dt) > 1) { slowT = 0; const old = dyn; if (fps < 42 && dyn > .55) dyn -= .1; else if (fps > 57 && dyn < 1) dyn += .05; dyn = G.clamp(dyn, .5, 1); if (old !== dyn) size(); }
+    ajusta(dt); camera(dt); ren.render(scene, cam); overlay(); U.frame(dt); G.dicas(dt); if (O.mapa === 0 && (mapT -= dt) <= 0) { mapT = .06; const c = $('#map').getContext('2d'); c.clearRect(0, 0, 190, 190); minimap(c, 95, 95, 95, 5); }
   };
   const loop = now => { requestAnimationFrame(loop); if (G.manual) return; const min = [0, 1000 / 61, 1000 / 31][O.limite]; if (min && now - acc < min) return; acc = now; step(now); };
   G.step = ms => step(last + ms); G.dbg = { cam, scene, ren, toScreen, get dyn() { return dyn; } };

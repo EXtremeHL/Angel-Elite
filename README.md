@@ -130,6 +130,8 @@ node tests/guardioes.js            # cada golpe acerta em quem fica parado e dei
 node tests/novidades.js            # especializações, builds, acontecimentos e dicas
 node tests/historia.js             # os cinco capítulos do princípio ao fim, e no telemóvel
 node tests/toque.js                # telemóvel, ao alto e de lado: usar tudo o que há no Santuário
+node tests/piscar.js              # a resolução automática não apaga o ecrã
+node tests/hd2d.js pc              # página de teste HD-2D (também: deitado, alto)
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```
