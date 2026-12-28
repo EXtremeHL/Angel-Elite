@@ -16,7 +16,7 @@ Abre `index.html` no browser. Não precisa de instalação, servidor nem compila
 | Inventário, habilidades, passivas, ficha | I, G, P, C |
 | Portal, minimapa, etiquetas, opções | T, Tab, Alt, O |
 
-Todas as teclas se mudam em Opções › Controlos. Em ecrãs táteis aparecem um manípulo e botões.
+Todas as teclas se mudam em Opções › Controlos. Em ecrãs táteis aparecem um manípulo e botões. Ao pé de um portal, de uma arca ou da mercadora aparece também um botão **Usar**.
 
 ### Comando
 
@@ -114,6 +114,7 @@ node tests/input.js                # rato, teclado, gravação e morte
 node tests/conjuntos.js            # Legado e botão de vestir, com rato, comando e toque
 node tests/guardioes.js            # cada golpe acerta em quem fica parado e deixa fugir quem reage
 node tests/novidades.js            # especializações, builds, acontecimentos e dicas
+node tests/toque.js                # telemóvel, ao alto e de lado: usar tudo o que há no Santuário
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```
