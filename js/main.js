@@ -140,7 +140,7 @@
   const step = now => { // exposto para os testes poderem avançar o tempo sem esperar por ele
     const dt = Math.min(.05, (now - last) / 1000); last = now; if (dt <= 0) return;
     G.pad.poll(performance.now()); if (!g.p) { menuFrame(dt); desenha(); return; }
-    if (!paused()) { input(); g.update(dt); if (!g.p) return; const near = g.z.mons.filter(m => m.awake && m.hp > 0).length; G.audio.tension += ((g.z.boss && !g.z.done ? 1 : Math.min(.85, near / 10)) - G.audio.tension) * dt; } else { moving = tapMove = false; tap.clear(); lockT = null; g.in.held.fill(0); }
+    if (!paused()) { input(); g.update(dt); if (!g.p) return; } else { moving = tapMove = false; tap.clear(); lockT = null; g.in.held.fill(0); }
     ajusta(dt); camera(dt); desenha(); overlay(); U.frame(dt); G.dicas(dt); if (O.mapa === 0 && (mapT -= dt) <= 0) { mapT = .06; const c = $('#map').getContext('2d'); c.clearRect(0, 0, 190, 190); minimap(c, 95, 95, 95, 5); }
   };
   const loop = now => { requestAnimationFrame(loop); if (G.manual) return; const min = [0, 1000 / 61, 1000 / 31][O.limite]; if (min && now - acc < min) return; acc = now; step(now); };

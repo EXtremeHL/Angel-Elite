@@ -100,6 +100,22 @@ O jogo abre em HD-2D: bonecos em pixel art num cenário 3D com luz, brilho e des
 
 Está tudo em `js/hd2d.js`. Os modelos 3D continuam a ser a fonte: cada boneco é desenhado em grande, reduzido a píxeis e guardado numa folha, e cada adereço uma vez por ângulo. O herói em movimento é redesenhado em todas as imagens, os inimigos 30 vezes por segundo e quem está parado 15; se o aparelho abrandar, baixa primeiro o ritmo dos inimigos. As cores, as luzes e as texturas de cada tema estão em `luzTema`.
 
+## Banda sonora
+
+Não há ficheiros de música: as pautas, os instrumentos e a reverberação são feitos por código em `js/musica.js`, e `js/audio.js` escolhe o que se ouve.
+
+| Onde | O que toca |
+| --- | --- |
+| Menu | O tema da chama, lento, com violoncelo e harpa |
+| Santuário | O mesmo tema, calmo, em valsa: harpa, cordas, flauta, alaúde e celesta, à vez. Sem percussão |
+| Cripta | Coro, órgão e sinos |
+| Forja | Metais graves, baixo e bigorna |
+| Gelo | Vidro, celesta e voz |
+| Bosque | Alaúde, flauta e tambor de mão, em seis por oito |
+| Guardiões | Tema de combate no tom da fenda; cada fase da luta junta instrumentos |
+
+Nas fendas a música tem camadas. A explorar ouve-se a melodia; quando há inimigos por perto entram cordas, tambores e metais, tantos mais quanto maior for a luta, e saem uns segundos depois do último inimigo. A música fica abafada com pouca vida ou com um painel aberto, e recua quando cai um lendário. Vencer um guardião tem o seu remate. O volume da música e o do ambiente (lume, vento, gotas, grilos) mudam-se em Opções → Som.
+
 ## Código
 
 São scripts normais, carregados por ordem em `index.html`, que partilham o objeto `G`.
@@ -120,6 +136,8 @@ São scripts normais, carregados por ordem em `index.html`, que partilham o obje
 | `js/surface.js` | Chão, muros, manchas, chamas e remoinho do portal: texturas com relevo feitas por código |
 | `js/props.js` | Pilares, mobília, decoração de cada tema, arcas, altares, portal e banca |
 | `js/models.js` | Peças simples, fábrica de bonecos e animação |
+| `js/musica.js` | Banda sonora: instrumentos, pautas e camadas |
+| `js/audio.js` | Efeitos, sons de ambiente e escolha da música |
 | `js/ui.js`, `js/options.js`, `js/main.js` | Painéis, opções, câmara, controlos e gravação |
 | `js/pad.js` | Comando: leitura dos botões e navegação nos menus |
 
@@ -140,6 +158,8 @@ node tests/historia.js             # os cinco capítulos do princípio ao fim, e
 node tests/toque.js                # telemóvel, ao alto e de lado: usar tudo o que há no Santuário
 node tests/piscar.js              # a resolução automática não apaga o ecrã
 node tests/hd2d.js pc              # gráficos HD-2D nos quatro temas (também: deitado, alto, classico)
+node tests/musica.js               # pautas, instrumentos e andamento
+node tests/som.js                  # a música certa em cada sítio, com o jogo a correr
 node tests/pad.js                  # um jogo inteiro só com o comando (simulado)
 node tests/bot.js feiticeira 16 60 # um bot joga 16 fendas
 ```

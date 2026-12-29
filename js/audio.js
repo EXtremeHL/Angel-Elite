@@ -1,17 +1,19 @@
-// Som todo sintetizado: não há ficheiros de áudio. Arranca no primeiro toque ou tecla.
+// Som todo sintetizado: não há ficheiros de áudio. Arranca no primeiro toque ou tecla. A música está em musica.js; aqui ficam os efeitos, o ambiente e quem decide o que toca.
 (() => {
-  let ac, master, sfx, mus, noiseBuf, last = {}; const A = G.audio = {};
+  let ac, master, sfx, mus, amb, recua, noiseBuf, M, last = {}; const A = G.audio = {};
   A.start = () => {
-    if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; } const K = globalThis.AudioContext || globalThis.webkitAudioContext; if (!K) return; ac = new K();
+    if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; } const K = globalThis.AudioContext || globalThis.webkitAudioContext; if (!K) return; ac = new K(); silencio();
     master = ac.createGain(); const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination); sfx = ac.createGain(); mus = ac.createGain(); sfx.connect(master);
     const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-    const rv = ac.createConvolver(), wet = ac.createGain(); rv.buffer = ir; wet.gain.value = .28; sfx.connect(rv); mus.connect(rv); mus.connect(master); rv.connect(wet); wet.connect(master);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1; A.levels(); music();
+    const rv = ac.createConvolver(), wet = ac.createGain(); rv.buffer = ir; wet.gain.value = .28; sfx.connect(rv); mus.connect(master); amb = ac.createGain(); amb.connect(master); amb.connect(rv); rv.connect(wet); wet.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1; A.levels(); recua = ac.createGain(); recua.connect(mus); M = A.M = G.criaMusica(ac, recua); fundos(); setInterval(tique, 90);
   };
-  A.levels = mute => { if (!ac) return; const o = G.opt; master.gain.setTargetAtTime(mute && o.fundo ? 0 : o.geral, ac.currentTime, .05); sfx.gain.value = o.efeitos; mus.gain.value = o.musica * .55; };
+  A.levels = mute => { if (!ac) return; const o = G.opt; master.gain.setTargetAtTime(mute && o.fundo ? 0 : o.geral, ac.currentTime, .05); sfx.gain.value = o.efeitos; mus.gain.setTargetAtTime(o.musica * 1.45, ac.currentTime, .08); amb.gain.value = o.ambiente * 3; };
+  // no iPhone, o interruptor de silêncio também cala o browser, a não ser que se peça para tocar como um leitor de música
+  const silencio = () => { try { if (navigator.audioSession) navigator.audioSession.type = G.opt.silencio ? 'playback' : 'auto'; } catch (e) { /* sem isto, vale o interruptor */ } }; G.on('opt', id => { if (id === 'silencio') silencio(); });
   const env = (g, t, a, v, d) => { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
   const tone = (f0, f1, d, v = .2, type = 'sine', at = 0, out = sfx, a = .005) => { const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); env(g, t, a, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + a + .05); };
-  const noise = (f0, f1, d, v = .2, q = 1, type = 'bandpass', at = 0) => { const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); env(g, t, .004, v, d); s.connect(b); b.connect(g); g.connect(sfx); s.start(t, Math.random()); s.stop(t + d + .1); };
+  const noise = (f0, f1, d, v = .2, q = 1, type = 'bandpass', at = 0, out = sfx) => { const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); env(g, t, .004, v, d); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + .1); };
   const r = (a, b) => G.rand(a, b), bell = (f, at, v = .1, d = 1.6, out) => { tone(f, f, d, v, 'sine', at, out); tone(f * 2.76, f * 2.76, d * .5, v * .35, 'sine', at, out); };
   const S = {
     cast_melee: () => { noise(900, 300, .16, .3, .8); tone(150, 60, .12, .25); }, cast_bow: () => { noise(2600, 900, .08, .16, 2); tone(420, 180, .09, .12, 'triangle'); },
@@ -25,16 +27,32 @@
     hover: () => tone(620, 560, .025, .03, 'triangle'), ui: () => tone(420, 360, .04, .06, 'triangle'), open: () => noise(500, 900, .1, .1, 1), equip: () => { noise(1800, 700, .12, .18, 2); tone(220, 160, .1, .14, 'triangle'); }, craft: () => { bell(r(900, 1300), 0, .1, .7); noise(3000, 6000, .3, .07, 2); }, bad: () => tone(140, 110, .16, .14, 'square'), alloc: () => { bell(523, 0, .09, .8); bell(784, .06, .07, .9); }
   };
   const GAP = { die: .05, boom: .06, hurt: .12, cast_melee: .07, cast_fogo: .07, cast_gelo: .08, cast_raio: .06, cast_bow: .05, gold: .05, block: .1, drop: .05 };
-  A.play = n => { if (!ac || ac.state !== 'running' || !S[n]) return; const t = ac.currentTime; if (last[n] && t - last[n] < (GAP[n] || .02)) return; last[n] = t; S[n](); };
-  // Música: um bordão em ré menor, sinos esparsos, e um tambor que só entra quando há luta.
-  A.tension = 0; const SC = [147, 165, 175, 220, 233, 294, 349, 440];
-  function music() {
-    let step = 0; const tick = () => {
-      if (ac.state === 'running' && G.opt.musica > 0) {
-        const T = A.tension; if (step % 16 === 0) { const f = [73.4, 73.4, 58.3, 65.4][(step / 16) % 4]; tone(f, f, 7.5, .22, 'triangle', 0, mus, 1.6); tone(f * 1.5, f * 1.498, 7, .07, 'sawtooth', 0, mus, 2.4); tone(f * 2.005, f * 2, 7, .06, 'triangle', 0, mus, 2); }
-        if (Math.random() < .16 + T * .1) { const f = G.pick(SC); bell(f * (Math.random() < .3 ? 2 : 1), r(0, .1), .045, 3, mus); } if (T > .2 && step % 4 === 0) tone(70, 38, .4, .34 * T, 'sine', 0, mus); if (T > .5 && step % 4 === 3) tone(95, 50, .22, .2 * T, 'sine', 0, mus); if (T > .8 && step % 2 === 1) tone(160, 110, .08, .07 * T, 'square', 0, mus);
-      } step++; setTimeout(tick, 440 - A.tension * 110);
-    }; tick();
-  }
+  A.play = n => { if (!ac || ac.state !== 'running' || !S[n]) return; const t = ac.currentTime; if (last[n] && t - last[n] < (GAP[n] || .02)) return; last[n] = t; S[n](); if (RECUA[n]) { recua.gain.cancelScheduledValues(t); recua.gain.setTargetAtTime(.35, t, .06); recua.gain.setTargetAtTime(1, t + RECUA[n], .6); } };
+  const RECUA = { legend: 1.6, set: 1.6, level: .9, horn: 1.2, death: 2 }; // a música baixa para estes se ouvirem
+  for (const e of ['pointerup', 'touchend', 'click']) addEventListener(e, () => A.start(), { passive: true, capture: true }); // no iPhone só conta o levantar do dedo
+  // ------------------------------------------------------------ ambiente: dois sopros contínuos por sítio e pequenos sons soltos
+  const VENTO = { menu: [[180, .5, .05, .1], [2600, .8, .006, .3]], santuario: [[180, .5, .05, .1], [2600, .8, .006, .3]], cripta: [[260, 2.2, .05, .07], [700, 5, .012, .11]], forja: [[90, .7, .16, .13], [420, .8, .03, .21]], gelo: [[520, 3.5, .06, .09], [1500, 7, .022, .14]], bosque: [[900, .6, .022, .11], [4200, 1.2, .007, .23]] };
+  let sopros = [], onde = null; const fundos = () => { sopros = [0, 1].map(() => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), of = ac.createGain(), og = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; g.gain.value = 0; of.gain.value = og.gain.value = 0; s.connect(f); f.connect(g); g.connect(amb); o.connect(of); of.connect(f.frequency); o.connect(og); og.connect(g.gain); s.start(0, Math.random()); o.start(); return { f, g, o, of, og }; }); };
+  const estala = () => { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) noise(r(900, 3800), r(400, 900), r(.012, .05), r(.02, .09), 1.5, 'bandpass', i * r(.02, .12), amb); };
+  const SOLTOS = { menu: [[.35, estala]], santuario: [[.35, estala]], cripta: [[3.2, () => { const f = r(900, 1700); tone(f, f * 1.5, .07, .05, 'sine', 0, amb, .002); }], [16, () => noise(220, 90, 1.6, .06, 2, 'bandpass', 0, amb)]], forja: [[.6, estala], [5, () => { for (let i = 0; i < 3; i++) tone(r(1150, 1250), 1180, .5, .012, 'triangle', i * .62, amb); }], [7, () => tone(r(60, 90), r(110, 150), .22, .06, 'sine', 0, amb, .03)]], gelo: [[7, () => { const f = r(1500, 2600); for (let i = 0; i < 3; i++) tone(f * (1 + i * .5), f * (1 + i * .5), 1.6, .012, 'sine', i * .13, amb, .01); }], [15, () => tone(r(180, 260), r(70, 110), .5, .04, 'sawtooth', 0, amb, .02)]], bosque: [[1.9, () => { const f = r(3900, 4600); for (let i = 0; i < 4; i++) tone(f, f, .035, .012, 'sine', i * .07, amb, .008); }], [13, () => { tone(392, 370, .35, .03, 'sine', 0, amb, .06); tone(370, 349, .7, .03, 'sine', .55, amb, .08); }]] };
+  const sitio = s => { if (onde === s) return; onde = s; const V = VENTO[s], t = ac.currentTime; sopros.forEach((x, i) => { const [f, q, g, v] = V[i]; x.f.frequency.setTargetAtTime(f, t, .8); x.f.Q.setTargetAtTime(q, t, .8); x.g.gain.setTargetAtTime(g, t, 1.2); x.o.frequency.setTargetAtTime(v, t, .5); x.of.gain.setTargetAtTime(f * .35, t, 1); x.og.gain.setTargetAtTime(g * .5, t, 1.2); }); };
+  // ------------------------------------------------------------ maestro: que tema, e com quanta força
+  const g = G.game; let forca = 0, segura = 0, venceu = null, antes = 0;
+  const tomDe = z => z.route.hist === G.HISTORIA.length ? 0 : M.tons[z.route.theme] || 0; // o combate final contra Aurel é no tom do Santuário: a chama era a mesma
+  const maestro = dt => {
+    const z = g.z, p = g.p; let nome = 'menu', tom = 0, quer = 0, lugar = 'menu';
+    if (p && z) { if (z.kind === 'hub') nome = lugar = 'santuario'; else { const th = z.route.theme; nome = lugar = VENTO[th] ? th : 'cripta'; const b = z.boss;
+      if (b && !z.done) { nome = 'guardiao'; tom = tomDe(z); quer = [.4, .68, 1][b.phase || 0]; }
+      else { let n = 0; for (const m of z.mons) if (m.awake && m.hp > 0 && Math.hypot(m.x - p.x, m.z - p.z) < 22) n += m.elite ? 4 : 1; quer = n ? Math.min(1, .28 + n / 22) : 0; if (z.done && venceu !== z) { venceu = z; if (b && b.name) { M.toca(null, 0, { corta: .15 }); M.vitoria(tomDe(z)); segura = 0; forca = 0; antes = ac.currentTime; } } } } }
+    if (nome === 'guardiao') forca = quer; else if (quer > forca) { forca = Math.min(quer, forca + dt * .9); segura = 3.5; } else if (quer >= .28) { forca += (quer - forca) * Math.min(1, dt * .3); segura = 3.5; } else if ((segura -= dt) < 0) forca = Math.max(0, forca - dt * .28); // a luta só «acaba» uns segundos depois do último inimigo
+    M.forca = A.tension = forca; sitio(lugar); if (ac.currentTime - antes < 5.5 && venceu === z && z) return; M.toca(nome, tom, nome === 'guardiao' ? { corta: .25, espera: .3, entra: .1 } : {}); if (venceu && z !== venceu) venceu = null;
+    // quase a morrer, ou com o jogo parado, a música fica abafada
+    const f = p && p.life <= 0 ? 260 : p && z.kind !== 'hub' && G.ui.anyOpen() ? 1500 : p && g.S && p.life < g.S.life * .25 ? 1300 : 18000; if (f !== M.f) { M.f = f; M.filtro.frequency.setTargetAtTime(f, ac.currentTime, .25); }
+  };
+  let ult = 0, sorte = 0; const tique = () => {
+    if (ac.state !== 'running') return; const t = ac.currentTime, dt = Math.min(.5, t - ult); ult = t; maestro(dt); if (G.opt.musica > 0 && G.opt.geral > 0) M.avanca(t + (document.hidden ? 1.6 : .4));
+    if (G.opt.ambiente > 0 && !(document.hidden && G.opt.fundo)) for (const [cada, f] of SOLTOS[onde]) if (Math.random() < dt / cada) f();
+  };
+  A.tension = 0; A.estado = () => ({ tema: M && M.tema, forca, onde });
   G.on('sfx', A.play);
 })();

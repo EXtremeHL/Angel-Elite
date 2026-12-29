@@ -31,7 +31,8 @@
       ['avisos', 'Avisar habilidades pedidas pelo equipamento', 'Avisa quando um conjunto ou lendário pede uma habilidade que não tens na barra.', on, true],
       ['dicas', 'Dicas para quem começa', 'Explicam cada coisa na altura em que faz falta, uma vez por personagem.', on, true] ] },
     { tab: 'Som', rows: [
-      ['geral', 'Volume geral', '', rng(0, 1, .05), .7], ['musica', 'Música', '', rng(0, 1, .05), .5], ['efeitos', 'Efeitos', '', rng(0, 1, .05), .8],
+      ['geral', 'Volume geral', '', rng(0, 1, .05), .7], ['musica', 'Música', '', rng(0, 1, .05), .5], ['efeitos', 'Efeitos', '', rng(0, 1, .05), .8], ['ambiente', 'Ambiente', 'Lume, vento, gotas de água, grilos.', rng(0, 1, .05), .6],
+      ...(typeof navigator !== 'undefined' && navigator.audioSession ? [['silencio', 'Tocar com o telemóvel em silêncio', 'O interruptor de silêncio do iPhone também cala o jogo. Liga isto para ouvir na mesma.', on, false]] : []),
       ['fundo', 'Silenciar quando a janela não está ativa', '', on, true] ] },
     { tab: 'Jogo', rows: [
       ['mover', 'Movimento', 'Com o rato, o botão esquerdo anda e ataca. Com WASD, ataca sempre na direção do cursor.', sel('Clicar para andar', 'WASD'), 0],
