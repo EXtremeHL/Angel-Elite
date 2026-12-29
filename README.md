@@ -98,7 +98,7 @@ Os inimigos sobem três níveis por escalão até ao 27 e um a partir daí. Acab
 
 O jogo abre em HD-2D: bonecos em pixel art num cenário 3D com luz, brilho e desfoque ao longe. As regras, os mapas e os menus são os mesmos. Em Opções › Vídeo há **Gráficos** (HD-2D ou Clássicos), o tamanho dos bonecos e o desfoque. Sem WebGL 2, o jogo usa os clássicos.
 
-Está tudo em `js/hd2d.js`. Os modelos 3D continuam a ser a fonte: cada boneco é desenhado em grande, reduzido a píxeis e guardado numa folha, até 15 vezes por segundo, e cada adereço uma vez por ângulo. As cores, as luzes e as texturas de cada tema estão em `luzTema`.
+Está tudo em `js/hd2d.js`. Os modelos 3D continuam a ser a fonte: cada boneco é desenhado em grande, reduzido a píxeis e guardado numa folha, e cada adereço uma vez por ângulo. O herói em movimento é redesenhado em todas as imagens, os inimigos 30 vezes por segundo e quem está parado 15; se o aparelho abrandar, baixa primeiro o ritmo dos inimigos. As cores, as luzes e as texturas de cada tema estão em `luzTema`.
 
 ## Código
 
